@@ -1,0 +1,2412 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>e-Class AI 학습·출결·참여 통합 관리 — 프로토타입</title>
+<style>
+/* ============================================================
+   e-Class 개선 시제품 · 스타일 (무채색 모노톤)
+   외부 CDN/폰트 없이 동작하도록 시스템 폰트만 사용합니다.
+   색은 화이트/그레이스케일/차콜만 사용하고, 구분은 굵기·테두리·형태로 합니다.
+   ============================================================ */
+:root{
+  color-scheme:light;
+  /* 기본 팔레트 */
+  --ink:#111114; --ink-2:#27272a; --ink-3:#3f3f46; --ink-4:#52525b; --ink-5:#71717a; --ink-6:#a1a1aa;
+  --line:#e4e4e7; --line-2:#d4d4d8; --line-3:#c9c9cf;
+  --bg:#ffffff; --bg-2:#fafafa; --bg-3:#f4f4f5; --bg-4:#f7f7f8;
+
+  /* 호환용 별칭(과거 토큰 이름 유지) */
+  --em-50:#fafafa; --em-100:#e4e4e7; --em-200:#d4d4d8; --em-500:#18181b; --em-600:#111114; --em-700:#111114;
+  --bl-50:#f4f4f5; --bl-100:#e4e4e7; --bl-500:#52525b; --bl-600:#3f3f46; --bl-700:#27272a;
+  --in-50:#f4f4f5; --in-100:#e4e4e7; --in-600:#3f3f46; --in-700:#27272a;
+  --sl-50:#fafafa; --sl-100:#f4f4f5; --sl-200:#e4e4e7; --sl-300:#d4d4d8; --sl-400:#a1a1aa;
+  --sl-500:#71717a; --sl-600:#52525b; --sl-700:#3f3f46; --sl-800:#27272a; --sl-900:#111114;
+  --am-50:#fafafa; --am-100:#f4f4f5; --am-200:#d4d4d8; --am-500:#71717a; --am-600:#3f3f46; --am-700:#27272a;
+  --rs-50:#fafafa; --rs-100:#e4e4e7; --rs-500:#3f3f46; --rs-600:#18181b; --rs-700:#111114;
+
+  --r:16px; --r-sm:10px;
+  --sh-sm:0 1px 2px rgba(17,17,20,.04), 0 1px 3px rgba(17,17,20,.03);
+  --sh-md:0 6px 18px rgba(17,17,20,.06), 0 1px 2px rgba(17,17,20,.04);
+  --sh-lg:0 16px 36px rgba(17,17,20,.12);
+}
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+html,body{margin:0;padding:0}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Noto Sans KR","Malgun Gothic","Segoe UI",sans-serif;
+  color:var(--ink-2); background:var(--bg-4); font-size:15px; line-height:1.55;
+  -webkit-font-smoothing:antialiased; letter-spacing:-0.01em;
+}
+body::before{
+  content:""; position:fixed; inset:0 0 auto 0; height:320px; z-index:-1; pointer-events:none;
+  background:linear-gradient(180deg, #ffffff 0%, rgba(255,255,255,0) 100%);
+}
+h1,h2,h3,h4{margin:0; font-weight:700; letter-spacing:-0.02em; color:var(--ink)}
+p{margin:0}
+button{font:inherit; color:inherit; cursor:pointer; border:0; background:none}
+input,select,textarea{font:inherit; color:inherit}
+a{color:var(--ink); text-underline-offset:2px}
+.muted{color:var(--ink-5)}
+.tiny{font-size:12px}
+.small{font-size:13px}
+.num{font-variant-numeric:tabular-nums}
+.hide{display:none !important}
+.nowrap{white-space:nowrap}
+
+/* ---------- 레이아웃 ---------- */
+.app{max-width:1280px; margin:0 auto; padding:22px 20px 64px}
+.stack{display:flex; flex-direction:column; gap:16px}
+.grid-2{display:grid; grid-template-columns:minmax(0,1.65fr) minmax(0,1fr); gap:16px; align-items:start}
+.grid-2b{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; align-items:start}
+.grid-3{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px}
+.grid-3>*{min-width:0}
+.grid-att{display:grid; grid-template-columns:minmax(0,1.62fr) minmax(0,1fr); gap:16px; align-items:start;
+  grid-template-areas:"rule result" "basis result"}
+.grid-att>.card{min-width:0}
+.grid-sum{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px}
+
+/* ---------- 상단 ---------- */
+.topbar{
+  display:flex; align-items:center; justify-content:space-between; gap:18px; flex-wrap:wrap;
+  background:var(--bg); border:1px solid var(--line); border-radius:18px; padding:16px 18px; box-shadow:var(--sh-sm);
+  margin-bottom:12px;
+}
+.brand{display:flex; align-items:center; gap:13px; min-width:260px}
+.brand__mark{
+  width:46px;height:46px;border-radius:13px;flex:0 0 auto;display:grid;place-items:center;color:#fff;
+  background:var(--ink); box-shadow:0 4px 12px rgba(17,17,20,.16);
+}
+.brand__title{font-size:17px; font-weight:800; letter-spacing:-0.03em; line-height:1.25; color:var(--ink)}
+.brand__sub{font-size:12px; color:var(--ink-5); margin-top:1px}
+.topbar__tools{display:flex; align-items:flex-end; gap:10px; flex-wrap:wrap}
+.field{display:flex; flex-direction:column; gap:4px}
+.field__label{font-size:11px; font-weight:700; color:var(--ink-5); letter-spacing:.02em}
+.select{
+  appearance:none; -webkit-appearance:none; border:1px solid var(--line-2); background:#fff url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2352525b' stroke-width='2.2' stroke-linecap='round'><path d='M6 9l6 6 6-6'/></svg>") no-repeat right 10px center;
+  border-radius:10px; padding:9px 34px 9px 12px; font-size:14px; font-weight:600; min-width:214px; box-shadow:var(--sh-sm);
+}
+.select:focus{outline:2px solid var(--line-2); border-color:var(--ink)}
+.btn{
+  display:inline-flex; align-items:center; gap:6px; border-radius:10px; padding:9px 14px; font-size:13.5px; font-weight:700;
+  border:1px solid var(--line-2); background:#fff; color:var(--ink-2); box-shadow:var(--sh-sm); transition:.15s;
+}
+.btn:hover{border-color:var(--ink-3); background:var(--bg-2)}
+.btn--primary{background:var(--ink); border-color:var(--ink); color:#fff; box-shadow:0 4px 12px rgba(17,17,20,.16)}
+.btn--primary:hover{background:#000}
+.btn--ghost{background:var(--bg-2)}
+.btn--sm{padding:6px 10px; font-size:12.5px; border-radius:8px}
+.btn--danger{color:var(--ink); border-color:var(--line-2); background:#fff}
+.btn--danger:hover{background:var(--bg-3); border-color:var(--ink)}
+.btn--link{border:0;background:none;box-shadow:none;color:var(--ink);padding:4px 6px;font-weight:700}
+.save-flag{font-size:11.5px;color:var(--ink-5); display:flex; align-items:center; gap:5px; padding-bottom:9px}
+
+/* ---------- 고정 원칙 배지 ---------- */
+.sticky{position:sticky; top:0; z-index:40; padding:8px 0 10px; margin:0 -20px; padding-left:20px; padding-right:20px;
+  background:linear-gradient(180deg,rgba(247,247,248,.97) 62%,rgba(247,247,248,.78)); backdrop-filter:blur(10px);}
+.principle{
+  display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+  background:#fff; border:1px solid var(--line); border-left:4px solid var(--ink);
+  border-radius:10px; padding:10px 14px; box-shadow:var(--sh-sm);
+}
+.principle__ico{color:var(--ink); display:grid; place-items:center; flex:0 0 auto}
+.principle__txt{font-size:13.5px; font-weight:700; color:var(--ink); letter-spacing:-0.01em}
+.principle__txt b{font-weight:800; text-decoration:underline; text-decoration-thickness:2px; text-underline-offset:3px}
+.principle__id{margin-left:auto; font-size:10.5px; font-weight:800; letter-spacing:.04em; color:var(--ink-3);
+  background:var(--bg-3); border:1px solid var(--line-2); border-radius:5px; padding:2px 7px}
+
+/* ---------- 탭 ---------- */
+.tabs{display:flex; gap:5px; overflow-x:auto; scrollbar-width:none; margin-top:9px; padding:5px;
+  background:var(--bg-3); border:1px solid var(--line); border-radius:12px}
+.tabs::-webkit-scrollbar{display:none}
+.tab{
+  display:flex; flex-direction:column; gap:1px; align-items:flex-start; white-space:nowrap;
+  padding:8px 16px; border-radius:9px; color:var(--ink-5); transition:.16s; flex:0 0 auto;
+}
+.tab__name{font-size:14px; font-weight:700; letter-spacing:-0.02em}
+.tab__meta{font-size:10.5px; font-weight:700; letter-spacing:.02em; opacity:.75}
+.tab:hover{color:var(--ink); background:rgba(255,255,255,.7)}
+.tab[aria-selected="true"]{background:var(--ink); color:#fff; box-shadow:var(--sh-sm)}
+.tab[aria-selected="true"] .tab__meta{color:rgba(255,255,255,.72); opacity:1}
+
+/* ---------- 카드 ---------- */
+.card{background:#fff; border:1px solid var(--line); border-radius:var(--r); padding:18px 20px; box-shadow:var(--sh-sm)}
+.card--flat{box-shadow:none; background:var(--bg-2)}
+.card--focus{box-shadow:var(--sh-md); border-color:var(--line-2)}
+.card__head{display:flex; align-items:flex-start; justify-content:space-between; gap:14px; flex-wrap:wrap; margin-bottom:14px}
+.card__head h3{font-size:15.5px; display:flex; align-items:center; gap:8px; color:var(--ink)}
+.card__head p{font-size:12.5px; color:var(--ink-5); margin-top:3px}
+.card__ico{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;flex:0 0 auto;background:var(--bg-3); color:var(--ink-2); border:1px solid var(--line)}
+.ico-em,.ico-bl,.ico-in,.ico-am,.ico-rs,.ico-sl{background:var(--bg-3); color:var(--ink-2)}
+.panel-head{display:flex; align-items:flex-end; justify-content:space-between; gap:14px; flex-wrap:wrap; margin:6px 2px 4px}
+.panel-head h2{font-size:21px; letter-spacing:-0.03em}
+.panel-head p{font-size:13px; color:var(--ink-5); margin-top:3px}
+.panel-head .chips{display:flex; gap:6px; flex-wrap:wrap}
+
+/* ---------- 배지/칩 ---------- */
+.badge{display:inline-flex; align-items:center; gap:4px; font-size:11.5px; font-weight:800; letter-spacing:-0.01em;
+  padding:3px 8px; border-radius:6px; border:1px solid var(--line); background:var(--bg-3); color:var(--ink-3);
+  white-space:nowrap; vertical-align:middle}
+/* 예상 = 채워진 검정 (가장 강한 상태) */
+.b-est{background:var(--ink); color:#fff; border-color:var(--ink)}
+/* 공식 = 검정 테두리 아웃라인 */
+.b-off{background:#fff; color:var(--ink); border-color:var(--ink)}
+/* 미확정 = 점선 테두리 */
+.b-pend{background:#fff; color:var(--ink-2); border-color:var(--line-3); border-style:dashed}
+.b-act{background:var(--bg-3); color:var(--ink-2); border-color:var(--line)}
+.b-plan{background:#fff; color:var(--ink-3); border-color:var(--line-2)}
+.b-src{background:var(--bg-2); color:var(--ink-5); border-color:var(--line); font-weight:700}
+.b-danger{background:#fff; color:var(--ink); border-color:var(--ink); box-shadow:inset 0 0 0 1px var(--ink)}
+.b-done{background:var(--bg-3); color:var(--ink-5); border-color:var(--line); font-weight:700}
+.b-todo{background:var(--ink); color:#fff; border-color:var(--ink)}
+.b-etc{background:var(--bg-3); color:var(--ink-3); border-color:var(--line)}
+.chip{display:inline-flex; align-items:center; gap:5px; font-size:12px; font-weight:600; color:var(--ink-4);
+  background:#fff; border:1px solid var(--line); border-radius:999px; padding:4px 10px}
+.chip--em{color:var(--ink); border-color:var(--line-2); background:#fff}
+.chip--bl{color:var(--ink-3); border-color:var(--line-2); background:var(--bg-2)}
+.src{display:inline-flex; align-items:center; gap:4px; font-size:11.5px; color:var(--ink-5); font-weight:600;
+  background:var(--bg-2); border:1px dashed var(--line-3); border-radius:5px; padding:1px 7px; max-width:100%; min-width:0; flex-wrap:wrap; white-space:normal}
+.src b, .src span{overflow-wrap:anywhere}
+.src b{font-weight:700; color:var(--ink-4)}
+.dot-line{display:flex; align-items:center; gap:6px; flex-wrap:wrap}
+.legend{display:flex; gap:14px; flex-wrap:wrap; align-items:center; font-size:11.5px; color:var(--ink-5); margin:-4px 0 12px}
+.legend i{width:8px;height:8px;display:inline-block;margin-right:5px;vertical-align:1px;background:var(--ink)}
+.lg-lec{background:var(--ink) !important; border-radius:50%}
+.lg-mat{background:var(--ink-6) !important; border-radius:1px}
+.lg-asn{background:var(--ink) !important; border-radius:0; transform:rotate(45deg); width:7px !important; height:7px !important}
+.lg-ntc{background:transparent !important; border:1.5px solid var(--ink-6) !important; border-radius:0}
+
+/* ---------- 브리핑 ---------- */
+.brief-top{display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;
+  padding-bottom:13px; margin-bottom:15px; border-bottom:1px dashed var(--line-2)}
+.brief-course{display:flex; align-items:center; gap:10px}
+.brief-course h3{font-size:17px}
+.brief-when{display:flex; gap:6px; flex-wrap:wrap; align-items:center; font-size:12.5px; color:var(--ink-5); margin-top:3px; overflow-wrap:anywhere}
+.brief-block{padding:14px 0; border-bottom:1px dashed var(--line); }
+.brief-block:last-child{border-bottom:0; padding-bottom:2px}
+.brief-block__head{display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:9px}
+.brief-block__title{font-size:13.5px; font-weight:800; color:var(--ink)}
+.brief-item{display:flex; gap:9px; padding:7px 0 7px 2px; font-size:13.5px; align-items:flex-start; color:var(--ink-2); min-width:0}
+.brief-item__mark{width:17px;height:17px;border-radius:4px;flex:0 0 auto;display:grid;place-items:center;margin-top:1px;background:var(--bg-3); color:var(--ink-4)}
+.brief-item__body{flex:1; min-width:0}
+.brief-item .src{margin-top:5px}
+.empty{background:var(--bg-2); border:1px dashed var(--line-2); border-radius:9px; padding:14px 15px; color:var(--ink-4); font-size:13px; display:flex; gap:9px; align-items:flex-start}
+.empty strong{color:var(--ink)}
+.note-line{display:flex; gap:7px; font-size:11.5px; color:var(--ink-5); margin-top:12px; align-items:flex-start}
+.others-list{display:flex; flex-direction:column; gap:9px}
+.other-item{display:flex; gap:10px; align-items:center; padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:#fff}
+.other-item__time{font-size:12px; font-weight:800; color:var(--ink); width:56px; flex:0 0 auto; font-variant-numeric:tabular-nums}
+.other-item__body{min-width:0; flex:1}
+.other-item__name{font-size:13px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--ink)}
+.other-item__sub{font-size:11px; color:var(--ink-5); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.other-item.is-on{border-color:var(--ink)}
+
+/* ---------- 캘린더 ---------- */
+.cal-controls{display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+.seg{display:inline-flex; background:var(--bg-3); border:1px solid var(--line); border-radius:9px; padding:3px}
+.seg button{padding:5px 12px; border-radius:7px; font-size:12.5px; font-weight:700; color:var(--ink-5)}
+.seg button[aria-pressed="true"]{background:var(--ink); color:#fff}
+.cal-nav{display:flex; align-items:center; gap:4px}
+.cal-nav button{width:28px;height:28px;border-radius:7px;border:1px solid var(--line-2); background:#fff; font-size:14px; color:var(--ink-3)}
+.cal-nav button:hover{background:var(--bg-3); border-color:var(--ink-3)}
+.cal-nav strong{font-size:13.5px; font-weight:800; min-width:112px; text-align:center; font-variant-numeric:tabular-nums; color:var(--ink)}
+.cal-layout{display:grid; grid-template-columns:minmax(0,1.95fr) minmax(300px,.95fr); gap:18px; align-items:start}
+.cal{display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px}
+.cal__dow{font-size:11px; font-weight:800; color:var(--ink-6); text-align:center; padding:2px 0 6px; letter-spacing:.03em}
+.cal__dow:first-child{color:var(--ink-4)}
+.cal-cell{
+  position:relative; min-height:86px; border:1px solid var(--line); border-radius:9px; background:#fff;
+  padding:6px 6px 5px; cursor:pointer; transition:.12s; text-align:left; overflow:hidden; display:flex; flex-direction:column; gap:3px;
+}
+.cal-cell:hover{border-color:var(--ink-4); background:var(--bg-2)}
+.cal-cell__d{font-size:11.5px; font-weight:800; color:var(--ink-4); font-variant-numeric:tabular-nums; display:flex; align-items:center; gap:4px}
+.cal-cell.is-out{background:var(--bg-2); opacity:.5}
+.cal-cell.is-today{border-color:var(--ink); border-width:2px}
+.cal-cell.is-today .cal-cell__d{color:var(--ink)}
+.cal-cell.is-sun .cal-cell__d{color:var(--ink-3)}
+.cal-cell.is-selected{background:var(--bg-3); border:2px solid var(--ink)}
+.cal-cell__today{font-size:9px; font-weight:800; color:#fff; background:var(--ink); border-radius:3px; padding:0 4px; letter-spacing:0}
+.ev{display:flex; align-items:center; gap:4px; font-size:10.5px; font-weight:600; line-height:1.35; color:var(--ink-4);
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.ev i{width:5px;height:5px;flex:0 0 auto;background:var(--ink)}
+.ev--lec i{background:var(--ink); border-radius:50%}
+.ev--mat i{background:var(--ink-6); border-radius:1px}
+.ev--asn i{background:var(--ink); border-radius:0; transform:rotate(45deg)}
+.ev--ntc i{background:transparent; border:1.5px solid var(--ink-6); border-radius:0}
+.ev--mat{color:var(--ink-5)}
+.ev--asn{color:var(--ink); font-weight:800}
+.ev--ntc{color:var(--ink-6)}
+.ev-more{font-size:10px; font-weight:800; color:var(--ink-6); padding-left:1px}
+.cal-week{display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:6px}
+.cw-col{border:1px solid var(--line); border-radius:9px; background:#fff; min-height:180px; overflow:hidden}
+.cw-col.is-today{border-color:var(--ink)}
+.cw-col.is-selected{background:var(--bg-3); border:2px solid var(--ink)}
+.cw-head{width:100%; text-align:left; padding:7px 8px; background:var(--bg-2); border-bottom:1px solid var(--line); display:flex; align-items:center; gap:5px}
+.cw-head:hover{background:var(--bg-3)}
+.cw-head b{font-size:12px; color:var(--ink)}
+.cw-head span{font-size:10.5px; color:var(--ink-6)}
+.cw-body{padding:6px; display:flex; flex-direction:column; gap:5px}
+.cw-item{font-size:10.5px; line-height:1.35; border-left:2px solid var(--line-2); padding:2px 0 2px 5px; color:var(--ink-4); font-weight:600}
+.cw-item b{display:block; font-size:10px; font-weight:800; color:var(--ink-5)}
+.cw-item--lec{border-color:var(--ink)}
+.cw-item--mat{border-color:var(--line-2)}
+.cw-item--asn{border-color:var(--ink); border-left-style:dashed}
+.cw-item--ntc{border-color:var(--line-3); border-left-style:dotted}
+.cw-empty{font-size:10.5px; color:var(--ink-6); padding:4px}
+
+/* 날짜 상세 */
+.day{border:1px solid var(--line); border-radius:12px; padding:14px 15px; background:#fff; height:100%}
+.day__head{display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:4px}
+.day__title{font-size:15px; font-weight:800; color:var(--ink)}
+.day__sub{font-size:11.5px; color:var(--ink-5); margin-bottom:12px}
+.day-sec{padding:11px 0; border-top:1px dashed var(--line-2)}
+.day-sec__head{display:flex; align-items:center; gap:7px; margin-bottom:7px}
+.day-sec__head h4{font-size:12px; font-weight:800; color:var(--ink-4); letter-spacing:.01em}
+.day-sec__count{font-size:10.5px; font-weight:800; color:var(--ink-5); background:var(--bg-3); border:1px solid var(--line); border-radius:4px; padding:0 5px}
+.day-item{padding:7px 0; border-bottom:1px solid var(--bg-3); font-size:12.5px}
+.day-item:last-child{border-bottom:0}
+.day-item__top{display:flex; gap:6px; align-items:center; flex-wrap:wrap}
+.day-item__title{font-weight:700; color:var(--ink); font-size:12.5px; overflow-wrap:anywhere}
+.day-item__meta{font-size:11px; color:var(--ink-5); margin-top:3px; display:flex; gap:6px; flex-wrap:wrap; align-items:center}
+.day-none{font-size:11.5px; color:var(--ink-6); padding:4px 0 2px; display:flex; align-items:center; gap:5px}
+.day-actions{display:flex; gap:7px; flex-wrap:wrap; margin-top:12px}
+
+/* ---------- 통계 ---------- */
+.stat{position:relative; overflow:hidden}
+.stat--warn{background:var(--bg-2); border-color:var(--ink); box-shadow:inset 3px 0 0 0 var(--ink)}
+.stat__label{font-size:12px; font-weight:700; color:var(--ink-4); display:flex; align-items:center; gap:6px}
+.stat__value{display:flex; align-items:baseline; gap:4px; margin-top:7px}
+.stat__num{font-size:29px; font-weight:800; letter-spacing:-0.04em; line-height:1.1; font-variant-numeric:tabular-nums; color:var(--ink)}
+.stat__unit{font-size:12.5px; font-weight:700; color:var(--ink-6)}
+.stat__foot{font-size:11.5px; color:var(--ink-5); margin-top:7px; display:flex; gap:6px; align-items:center; flex-wrap:wrap}
+.stat--muted{background:var(--bg-2)}
+.stat--muted .stat__num{color:var(--ink-6); font-size:23px}
+.stat--muted .stat__label{color:var(--ink-5)}
+.stat__corner{position:absolute; right:14px; top:14px; opacity:.35}
+
+/* ---------- 규정/근거 ---------- */
+.rule-list{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px}
+.rule-list li{display:flex; gap:9px; font-size:13px; color:var(--ink-2); background:var(--bg-2); border:1px solid var(--line); border-radius:8px; padding:9px 11px}
+.rule-list li b{color:var(--ink-6); font-size:11px; font-weight:800; flex:0 0 auto; padding-top:2px}
+details.raw{margin-top:11px}
+details.raw summary{cursor:pointer; font-size:12px; font-weight:700; color:var(--ink-3); list-style:none}
+details.raw summary::-webkit-details-marker{display:none}
+details.raw summary::before{content:"▸ "; color:var(--ink-6)}
+details.raw[open] summary::before{content:"▾ "}
+.raw-body{font-size:12px; color:var(--ink-5); border-left:2px solid var(--line-2); padding:6px 0 2px 10px; margin-top:8px; white-space:pre-line}
+.steps{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:0}
+.steps li{display:flex; gap:11px; padding:10px 0; border-bottom:1px dashed var(--line); font-size:13px; align-items:flex-start; color:var(--ink-2)}
+.steps li:last-child{border-bottom:0}
+.steps .n{width:20px;height:20px;border-radius:5px;background:var(--bg-3); border:1px solid var(--line); color:var(--ink-4); font-size:11px; font-weight:800; display:grid; place-items:center; flex:0 0 auto; margin-top:1px}
+.steps .t{flex:1; min-width:0}
+.steps .t b{font-weight:800; color:var(--ink)}
+.steps .t em{font-style:normal; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12px; background:var(--bg-3); border:1px solid var(--line); border-radius:4px; padding:0 5px; color:var(--ink-2)}
+.steps .v{font-weight:800; font-variant-numeric:tabular-nums; color:var(--ink); white-space:nowrap}
+
+/* ---------- 경고/안내 ---------- */
+.alert{display:flex; gap:10px; padding:12px 14px; border-radius:10px; font-size:12.5px; align-items:flex-start; line-height:1.5;
+  background:var(--bg-2); border:1px solid var(--line); color:var(--ink-2)}
+.alert b{font-weight:800; color:var(--ink)}
+.alert__ico{flex:0 0 auto; margin-top:1px}
+.alert--danger{background:#fff; border:1.5px solid var(--ink); color:var(--ink)}
+.alert--warn{background:var(--bg-2); border:1px solid var(--line-2); border-left:3px solid var(--ink); color:var(--ink-2)}
+.alert--info{background:var(--bg-2); border:1px solid var(--line); color:var(--ink-3)}
+.alert--ok{background:#fff; border:1px solid var(--line-2); color:var(--ink-2)}
+.alert--slate{background:var(--bg-2); border:1px solid var(--line); color:var(--ink-4)}
+.bar{height:7px; border-radius:99px; background:var(--bg-3); overflow:hidden; margin:10px 0 6px; display:flex; border:1px solid var(--line)}
+.bar__fill{height:100%; border-radius:99px; transition:width .3s; background:var(--ink)}
+.bar__fill--ok{background:var(--ink)}
+.bar__fill--warn{background:var(--ink-4)}
+.bar__fill--danger{background:var(--ink)}
+.bar__fill--mute{background:var(--line-2)}
+.scen{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:11px}
+.scen__card{border:1px solid var(--line); border-radius:9px; padding:11px 12px; background:var(--bg-2)}
+.scen__card.is-danger{border:1.5px solid var(--ink); background:#fff}
+.scen__label{font-size:11px; font-weight:800; color:var(--ink-4); display:flex; align-items:center; gap:5px}
+.scen__val{font-size:19px; font-weight:800; margin-top:4px; font-variant-numeric:tabular-nums; color:var(--ink)}
+.scen__sub{font-size:11px; color:var(--ink-5); margin-top:2px}
+
+/* ---------- 폼/표 ---------- */
+.form{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; align-items:end; margin-top:6px}
+.form .f{display:flex; flex-direction:column; gap:5px; min-width:0}
+.form label{font-size:11.5px; font-weight:800; color:var(--ink-4)}
+.form input,.form select,.form textarea{
+  width:100%; border:1px solid var(--line-2); border-radius:8px; padding:8px 10px; font-size:13px; background:#fff; min-height:38px;
+}
+.form input:focus,.form select:focus,.form textarea:focus{outline:2px solid var(--line-2); border-color:var(--ink)}
+.form .span2{grid-column:span 2}
+.form .actions{display:flex; gap:7px; align-items:center}
+.form-err{font-size:12px; color:var(--ink); font-weight:700; margin-top:8px; display:flex; gap:5px; align-items:center;
+  background:var(--bg-3); border:1px solid var(--line-2); border-left:3px solid var(--ink); border-radius:7px; padding:7px 10px}
+.form-hint{font-size:11.5px; color:var(--ink-5); margin-top:8px}
+.table-wrap{overflow-x:auto; border:1px solid var(--line); border-radius:10px}
+table.tbl{width:100%; border-collapse:collapse; font-size:13px; min-width:560px}
+table.tbl th{text-align:left; font-size:11px; font-weight:800; color:var(--ink-5); letter-spacing:.02em;
+  background:var(--bg-2); padding:9px 11px; border-bottom:1px solid var(--line); white-space:nowrap}
+table.tbl td{padding:9px 11px; border-bottom:1px solid var(--bg-3); vertical-align:middle; color:var(--ink-2)}
+table.tbl tr:last-child td{border-bottom:0}
+table.tbl tr:hover td{background:#fcfcfc}
+table.tbl td.num,table.tbl th.num{text-align:right; font-variant-numeric:tabular-nums}
+.row-actions{display:flex; gap:4px; justify-content:flex-end}
+.course-name{white-space:nowrap}
+.icon-btn{width:27px;height:27px;border-radius:6px;display:grid;place-items:center;border:1px solid var(--line);background:#fff;color:var(--ink-5)}
+.icon-btn:hover{background:var(--bg-3); color:var(--ink); border-color:var(--line-2)}
+.icon-btn--danger:hover{background:var(--ink); color:#fff; border-color:var(--ink)}
+.table-hint{display:none}
+.table-note{font-size:11.5px; color:var(--ink-5); margin-top:8px; display:flex; gap:6px; align-items:flex-start}
+.kv{display:flex; gap:10px; font-size:12.5px; flex-wrap:wrap; align-items:center}
+.kv__k{color:var(--ink-5); font-weight:700; font-size:11.5px}
+.kv__v{font-weight:700; color:var(--ink)}
+
+/* ---------- 참여 ---------- */
+.part-rule{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; margin-bottom:12px}
+.part-rule__box{border:1px solid var(--line); border-radius:9px; padding:10px 11px; background:var(--bg-2)}
+.part-rule__box .k{font-size:11px; font-weight:800; color:var(--ink-5)}
+.part-rule__box .v{font-size:17px; font-weight:800; margin-top:2px; font-variant-numeric:tabular-nums; color:var(--ink)}
+.part-rule__box .u{font-size:10.5px; color:var(--ink-6); font-weight:700}
+.chat{display:flex; flex-direction:column; gap:8px; max-height:280px; max-width:860px; overflow-y:auto; padding:12px; background:var(--bg-2); border:1px solid var(--line); border-radius:11px; margin-bottom:10px}
+.msg{max-width:88%; padding:8px 11px; border-radius:10px; font-size:12.5px; line-height:1.5; white-space:pre-line}
+.msg--ai{background:#fff; border:1px solid var(--line); color:var(--ink-2); border-bottom-left-radius:3px; align-self:flex-start}
+.msg--me{background:var(--ink); color:#fff; border-bottom-right-radius:3px; align-self:flex-end}
+.msg--err{background:#fff; border:1px dashed var(--line-3); color:var(--ink-3); align-self:flex-start; border-bottom-left-radius:3px}
+.chat-input{display:flex; gap:7px}
+.chat-input input{flex:1; border:1px solid var(--line-2); border-radius:9px; padding:10px 12px; font-size:13px; min-height:40px}
+.chat-input input:focus{outline:2px solid var(--line-2); border-color:var(--ink)}
+.quick{display:flex; gap:6px; flex-wrap:wrap; margin-top:9px}
+.quick button{font-size:11.5px; font-weight:700; border:1px solid var(--line-2); background:#fff; border-radius:999px; padding:5px 11px; color:var(--ink-3)}
+.quick button:hover{border-color:var(--ink); color:var(--ink); background:var(--bg-3)}
+.two-col-split{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+.split-card{border:1px solid var(--line); border-radius:10px; overflow:hidden}
+.split-card__head{padding:9px 12px; font-size:12px; font-weight:800; display:flex; align-items:center; gap:6px; justify-content:space-between}
+.split-card--self .split-card__head{background:var(--bg-3); color:var(--ink-2); border-bottom:1px solid var(--line)}
+.split-card--off .split-card__head{background:#fff; color:var(--ink); border-bottom:2px solid var(--ink)}
+.split-card__body{padding:10px 12px; font-size:12px; color:var(--ink-4); line-height:1.55}
+
+/* ---------- 검증 ---------- */
+.req-table td:first-child{font-weight:800; white-space:nowrap; color:var(--ink)}
+.pass{color:var(--ink); font-weight:800; display:inline-flex; align-items:center; gap:3px}
+.fail{background:var(--ink); color:#fff; font-weight:800; border-radius:5px; padding:1px 7px; display:inline-flex; align-items:center; gap:3px}
+.test-summary{display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:12px}
+.pill{font-size:12px; font-weight:800; border-radius:999px; padding:5px 12px; background:var(--bg-3); color:var(--ink-4); border:1px solid var(--line)}
+.pill--ok{background:#fff; color:var(--ink); border-color:var(--ink)}
+.pill--bad{background:var(--ink); color:#fff; border-color:var(--ink)}
+code.tc{font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:11.5px; background:var(--bg-3); border:1px solid var(--line); border-radius:4px; padding:1px 6px; color:var(--ink-2); font-weight:700}
+
+/* ---------- 토스트 ---------- */
+.toast{position:fixed; left:50%; bottom:26px; transform:translate(-50%, 20px); opacity:0; pointer-events:none;
+  background:var(--ink); color:#fff; font-size:12.5px; font-weight:600; padding:10px 16px; border-radius:10px; box-shadow:var(--sh-lg);
+  transition:.22s; z-index:90; max-width:min(92vw,520px); text-align:center}
+.toast.is-on{opacity:1; transform:translate(-50%,0)}
+
+/* ---------- 푸터 ---------- */
+.foot{margin-top:26px; padding-top:16px; border-top:1px solid var(--line); font-size:11.5px; color:var(--ink-5); display:flex; flex-direction:column; gap:4px}
+
+/* ---------- 반응형 ---------- */
+@media (max-width:1080px){
+  .grid-sum{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cal-layout{grid-template-columns:1fr}
+}
+@media (max-width:900px){
+  .grid-2,.grid-2b{grid-template-columns:minmax(0,1fr)}
+  .grid-att{grid-template-columns:minmax(0,1fr); grid-template-areas:"rule" "result" "basis"}
+  .grid-3{grid-template-columns:minmax(0,1fr)}
+  .cal-cell{min-height:78px}
+  .cal-cell .ev span{display:none}
+  .cal-cell .ev{justify-content:flex-start}
+  .cal-week{grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px}
+  .cw-col{min-height:140px}
+  .cw-item span{display:none}
+  .form{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .part-rule{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .two-col-split{grid-template-columns:1fr}
+}
+@media (max-width:640px){
+  body{font-size:14.5px}
+  .app{padding:14px 12px 56px}
+  .sticky{margin:0 -12px; padding-left:12px; padding-right:12px}
+  .topbar{padding:13px 14px; gap:12px; border-radius:14px}
+  .brand__mark{width:40px;height:40px;border-radius:11px}
+  .brand__title{font-size:15px}
+  .brand__sub{font-size:11px}
+  .topbar__tools{width:100%}
+  .field{flex:1 1 100%}
+  .select{width:100%; min-width:0}
+  .save-flag{padding-bottom:0}
+  .panel-head h2{font-size:18px}
+  .principle{padding:9px 11px; gap:7px}
+  .principle__txt{font-size:12px}
+  .principle__id{display:none}
+  .tabs{display:grid; grid-template-columns:1fr 1fr; gap:5px; overflow:visible}
+  .tab{padding:7px 10px}
+  .tab__name{font-size:12.5px}
+  .tab__meta{font-size:9px}
+  .card{padding:14px 14px; border-radius:13px}
+  .stat__num{font-size:24px}
+  .grid-3{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .grid-3>.card:last-child{grid-column:1 / -1}
+  .grid-3 .stat{padding:13px 14px}
+  .grid-sum{grid-template-columns:1fr 1fr; gap:10px}
+  .cal__dow{font-size:10px}
+  .cal-cell{min-height:62px; padding:4px; gap:2px; border-radius:7px}
+  .cal-cell__d{font-size:10.5px}
+  .ev{font-size:9px}
+  .cal-week{gap:3px}
+  .cw-col{min-height:120px}
+  .cw-head{padding:5px 4px; flex-direction:column; gap:0; align-items:flex-start}
+  .cw-head b{font-size:10px}
+  .cw-head span{font-size:9px}
+  .cw-body{padding:3px}
+  .scen{grid-template-columns:1fr}
+  .form{grid-template-columns:1fr}
+  .form .span2{grid-column:span 1}
+  .part-rule{grid-template-columns:1fr 1fr 1fr; gap:6px}
+  .part-rule__box{padding:8px}
+  .part-rule__box .v{font-size:15px}
+  table.tbl{min-width:520px}
+  .table-hint{display:block; font-size:11px; color:var(--ink-6); margin-top:6px}
+  .brief-course h3{font-size:15px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ─────────── 상단 ─────────── -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand__mark" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H20v3H6.5"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand__title">e-Class AI 학습·출결·참여 통합 관리</div>
+        <div class="brand__sub">비즈니스시스템분석및설계 개인 프로젝트 · 시제품(샘플 데이터 · 가상 과목)</div>
+      </div>
+    </div>
+    <div class="topbar__tools">
+      <div class="field">
+        <span class="field__label">과목 선택</span>
+        <select class="select" id="courseSelect" aria-label="과목 선택"></select>
+      </div>
+      <button class="btn" id="resetBtn" title="저장된 기록을 지우고 샘플 데이터로 되돌립니다">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
+        샘플 데이터 복원
+      </button>
+      <span class="save-flag" id="saveFlag">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 6L9 17l-5-5"/></svg>
+        자동 저장
+      </span>
+    </div>
+  </header>
+
+  <!-- ─────────── 고정 원칙 배지 + 탭 ─────────── -->
+  <div class="sticky">
+    <div class="principle" role="note" aria-label="시스템 고정 원칙">
+      <span class="principle__ico" aria-hidden="true">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+      </span>
+      <span class="principle__txt">AI가 계산한 점수는 <b>예상치</b>이며, 교수자가 확정한 <b>공식 점수가 아닙니다.</b></span>
+      <span class="principle__id">NFR-02 · 고정 안내</span>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="화면 탭">
+      <button class="tab" role="tab" id="tab-briefing" data-action="switch-tab" data-tab="briefing" aria-selected="true" aria-controls="panel-briefing">
+        <span class="tab__name">① 브리핑 · 캘린더</span><span class="tab__meta">A-1 · B / UC-01 · UC-04</span>
+      </button>
+      <button class="tab" role="tab" id="tab-attendance" data-action="switch-tab" data-tab="attendance" aria-selected="false" aria-controls="panel-attendance">
+        <span class="tab__name">② 출결 위험 계산</span><span class="tab__meta">A-2 · FR-01</span>
+      </button>
+      <button class="tab" role="tab" id="tab-participation" data-action="switch-tab" data-tab="participation" aria-selected="false" aria-controls="panel-participation">
+        <span class="tab__name">③ 참여 · 가산점</span><span class="tab__meta">A-3 · FR-02</span>
+      </button>
+      <button class="tab" role="tab" id="tab-verify" data-action="switch-tab" data-tab="verify" aria-selected="false" aria-controls="panel-verify">
+        <span class="tab__name">④ 검증 · 요구사항</span><span class="tab__meta">TC-01~10 · NFR</span>
+      </button>
+    </nav>
+  </div>
+
+  <main class="stack" style="margin-top:14px">
+
+    <!-- ─────────── 탭 1 ─────────── -->
+    <section class="panel" id="panel-briefing" role="tabpanel" aria-labelledby="tab-briefing">
+      <div class="panel-head">
+        <div>
+          <h2>오늘의 수업 AI 브리핑</h2>
+          <p>지난 차시에 실제로 다룬 내용과 오늘 예정된 내용을 라벨로 구분해 보여줍니다. 모든 항목에 출처(자료명·업로드일)가 붙고, 자료가 없는 항목은 생성하지 않습니다.</p>
+        </div>
+        <div class="chips">
+          <span class="chip chip--em" id="briefingDateChip"></span>
+          <span class="chip">수강 과목 한정 접근</span>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card card--focus" id="briefingCard"></div>
+        <div class="card">
+          <div class="card__head">
+            <div>
+              <h3>오늘 다른 수업</h3>
+              <p>선택한 과목 외 오늘 수업이 있는 과목입니다.</p>
+            </div>
+            <span class="badge b-src">수강 과목</span>
+          </div>
+          <div class="others-list" id="todayOthers"></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <div class="card__head">
+          <div>
+            <h3>
+              <span class="card__ico ico-bl" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M8 3v3M16 3v3M3 9.5h18"/></svg>
+              </span>
+              e-Class 캘린더
+            </h3>
+            <p>날짜를 선택하면 그날의 <b>수업 일정 · 강의자료 · 과제</b>를 한 화면에 함께 표시합니다. 기존 캘린더를 대체하지 않고 조회 방식만 개선했습니다.</p>
+          </div>
+          <div class="cal-controls">
+            <div class="seg" role="group" aria-label="캘린더 보기 방식">
+              <button data-action="cal-view" data-view="month" aria-pressed="true">월간</button>
+              <button data-action="cal-view" data-view="week" aria-pressed="false">주간</button>
+            </div>
+            <div class="cal-nav">
+              <button data-action="cal-prev" aria-label="이전 달">‹</button>
+              <strong id="calLabel"></strong>
+              <button data-action="cal-next" aria-label="다음 달">›</button>
+            </div>
+          </div>
+        </div>
+        <div class="legend">
+          <span><i class="lg-lec"></i>수업일(과목명)</span>
+          <span><i class="lg-mat"></i>강의자료(업로드일)</span>
+          <span><i class="lg-asn"></i>과제 마감일</span>
+          <span><i class="lg-ntc"></i>공지(게시일)</span>
+          <span class="muted">· 날짜의 종류를 라벨로 구분해 표시합니다</span>
+        </div>
+        <div class="cal-layout">
+          <div id="calGrid"></div>
+          <div id="dayDetail"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─────────── 탭 2 ─────────── -->
+    <section class="panel" id="panel-attendance" role="tabpanel" aria-labelledby="tab-attendance" hidden>
+      <div class="panel-head">
+        <div>
+          <h2>AI 출결 위험 · 예상 감점 계산</h2>
+          <p>강의계획서의 출결 규정과 내 출결 기록을 비교합니다. 규정이 구조적으로 명확한 경우에만 계산하고, 모호하면 계산을 보류합니다.</p>
+        </div>
+        <div class="chips">
+          <span class="chip" id="attCourseChip"></span>
+          <span class="chip" id="attAsOfChip"></span>
+        </div>
+      </div>
+
+      <div class="grid-3" id="attStats"></div>
+
+      <div class="grid-att" style="margin-top:16px">
+        <div class="card" id="attRuleCard" style="grid-area:rule"></div>
+        <div class="card card--focus" id="attResultCard" style="grid-area:result"></div>
+        <div class="card" id="attBasisCard" style="grid-area:basis"></div>
+      </div>
+
+      <div class="card" style="margin-top:16px" id="attRecordsCard"></div>
+
+      <div class="card" style="margin-top:16px" id="attAllCard"></div>
+    </section>
+
+    <!-- ─────────── 탭 3 ─────────── -->
+    <section class="panel" id="panel-participation" role="tabpanel" aria-labelledby="tab-participation" hidden>
+      <div class="panel-head">
+        <div>
+          <h2>참여 기록 · 예상 가산점</h2>
+          <p>질문·발표 같은 참여 활동을 기록하고, 가산점 기준이 명시된 과목만 예상 가산점을 계산합니다. 교수자 공식 인정 기록과는 데이터 구조부터 분리되어 있습니다.</p>
+        </div>
+        <div class="chips">
+          <span class="chip" id="partCourseChip"></span>
+          <span class="chip">자기 입력 / 공식 인정 분리 저장</span>
+        </div>
+      </div>
+
+      <div class="grid-3" id="partStats"></div>
+
+      <div class="grid-2" style="margin-top:16px">
+        <div class="stack" style="gap:16px">
+          <div class="card" id="partRuleCard"></div>
+          <div class="card" id="partSepCard"></div>
+        </div>
+        <div class="card card--focus" id="partScoreCard"></div>
+      </div>
+
+      <div class="card" style="margin-top:16px" id="partQuickCard"></div>
+
+      <div class="card" style="margin-top:16px" id="partSelfCard"></div>
+      <div class="card" style="margin-top:16px" id="partOfficialCard"></div>
+    </section>
+
+    <!-- ─────────── 탭 4 ─────────── -->
+    <section class="panel" id="panel-verify" role="tabpanel" aria-labelledby="tab-verify" hidden>
+      <div class="panel-head">
+        <div>
+          <h2>검증 · 요구사항 대응</h2>
+          <p>과제 2의 테스트 계획(TC-01~TC-10)을 이 화면의 계산 엔진에 그대로 실행한 결과입니다. 테스트는 화면 조작과 무관하게 <b>고정된 샘플 데이터</b>로 계산합니다.</p>
+        </div>
+        <div class="chips">
+          <span class="chip" id="testPill"></span>
+        </div>
+      </div>
+
+      <div class="card" id="verifyTestCard"></div>
+
+      <div class="grid-2" style="margin-top:16px">
+        <div class="card" id="verifyReqCard"></div>
+        <div class="card" id="verifyUcCard"></div>
+      </div>
+
+      <div class="card" style="margin-top:16px" id="verifyScenarioCard"></div>
+    </section>
+
+  </main>
+
+  <footer class="foot">
+    <div>이 시제품은 <b>학습용 샘플 데이터</b>만 사용합니다. 실제 e-Class·학사 시스템과 연동하지 않으며, 이름·학번 등 개인정보를 포함하지 않습니다(과목명도 가상).</div>
+    <div>과목별 출결 규정·가산점 기준은 검증을 위한 <b>가상 규정</b>입니다. 저장은 이 브라우저의 localStorage에만 이루어지며, ‘샘플 데이터 복원’으로 언제든 초기 상태로 되돌릴 수 있습니다.</div>
+  </footer>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<noscript><div style="padding:20px;text-align:center">이 시제품은 JavaScript가 필요합니다.</div></noscript>
+
+<script>
+"use strict";
+/* ============================================================================
+   0. 상수 · 아이콘
+   ============================================================================ */
+const TODAY = "2026-12-10";                 // 시제품 기준일(샘플)
+const STORE_KEY = "eclass-ai-proto-v1";
+const TERM = "2026-2학기";
+const DOW_KO = ["일","월","화","수","목","금","토"];
+
+const ICO = {
+  spark:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/><circle cx="12" cy="12" r="3.2"/></svg>',
+  chart:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-6M22 20H2"/></svg>',
+  mic:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>',
+  clip:'<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 11.5 12.5 20a5.5 5.5 0 0 1-7.8-7.8l8.5-8.5a3.7 3.7 0 0 1 5.2 5.2l-8.5 8.5a1.8 1.8 0 0 1-2.6-2.6l7.8-7.8"/></svg>',
+  warn:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>',
+  info:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6h.01"/></svg>',
+  check:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 6 9 17l-5-5"/></svg>',
+  x:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+  edit:'<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
+  trash:'<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>',
+  plus:'<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  clock:'<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  pin:'<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 21s7-6.3 7-11a7 7 0 1 0-14 0c0 4.7 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>',
+  send:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12 21 4l-7 17-3-7-7-2z"/></svg>',
+  book:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H20v3H6.5"/></svg>'
+};
+const svg = (n) => ICO[n] || "";
+
+/* ============================================================================
+   1. 샘플 데이터 (가상 과목 · 가상 규정)
+   ----------------------------------------------------------------------------
+   ⚠ 실제 수강 과목명, 이름, 학번은 사용하지 않습니다. 모두 검증용 가상 데이터입니다.
+   ============================================================================ */
+const COURSES = [
+  {
+    id:"bus2101", name:"국제경영원론", short:"국제경영", code:"BUS2101-01", alias:"가상 과목 A", credits:3,
+    schedule:{ days:[2,4], dayLabel:"화·목", period:"2교시", time:"10:30–11:45", room:"인문관 302" },
+    syllabus:{ name:"국제경영원론 강의계획서_v1.2.pdf", uploaded:"2026-09-01" },
+    attendance:{
+      clarity:"clear",
+      raw:[
+        "결석 4회 이상은 F학점으로 처리한다.",
+        "지각 3회는 결석 1회로 환산한다.",
+        "결석 1회당 총점(100점 기준)에서 2점을 감점한다.",
+        "지각에 대한 별도 감점 기준은 두지 않는다."
+      ],
+      rules:{ fAbsences:4, absencePenalty:2, latePenalty:0, latePerAbsence:3, lateConversion:true },
+      records:[
+        { id:"a-b1", date:"2026-11-03", type:"present", status:"confirmed", note:"" },
+        { id:"a-b2", date:"2026-11-05", type:"absent",  status:"confirmed", note:"" },
+        { id:"a-b3", date:"2026-11-10", type:"present", status:"confirmed", note:"" },
+        { id:"a-b4", date:"2026-11-12", type:"absent",  status:"confirmed", note:"" },
+        { id:"a-b5", date:"2026-11-17", type:"present", status:"confirmed", note:"" },
+        { id:"a-b6", date:"2026-11-19", type:"present", status:"confirmed", note:"" },
+        { id:"a-b7", date:"2026-11-24", type:"present", status:"confirmed", note:"" },
+        { id:"a-b8", date:"2026-11-26", type:"late",    status:"confirmed", note:"수업 12분 지각" },
+        { id:"a-b9", date:"2026-12-01", type:"present", status:"confirmed", note:"" },
+        { id:"a-b10",date:"2026-12-03", type:"present", status:"confirmed", note:"" },
+        { id:"a-b11",date:"2026-12-08", type:"absent",  status:"confirmed", note:"결석(무단)" }
+      ]
+    },
+    participation:{
+      clarity:"clear",
+      raw:[
+        "수업 중 질문 1회당 0.5점을 가산한다.",
+        "조별 발표 1회당 1.0점을 가산한다.",
+        "참여 가산점은 최대 2.0점까지 인정한다."
+      ],
+      rules:{ question:0.5, presentation:1.0, cap:2.0 },
+      records:[
+        { id:"p-b1", date:"2026-11-12", type:"question", count:1, note:"시장 진입 방식 선택 기준 질문" },
+        { id:"p-b2", date:"2026-11-24", type:"question", count:1, note:"합작투자 지분 구조 질문" },
+        { id:"p-b3", date:"2026-12-03", type:"question", count:1, note:"현지화 전략 사례 질문" }
+      ]
+    },
+    briefing:{
+      today:{ has:true, week:"12주차 2차시" },
+      last:{
+        date:"2026-12-08", week:"12주차 1차시",
+        items:[
+          { text:"글로벌 시장 진입 방식 4유형(수출·라이선싱·합작투자·직접투자)과 통제 수준·위험의 관계", src:{ name:"12주차 강의자료_글로벌시장진입.pdf", uploaded:"2026-12-07" } },
+          { text:"완성차–부품사 합작투자 사례에서 지분 구조와 의사결정권 배분", src:{ name:"12주차 수업 사례 카드.pdf", uploaded:"2026-12-07" } }
+        ]
+      },
+      plan:{
+        week:"12주차 2차시",
+        items:[
+          { text:"산업 구조 분석(5-force)으로 본 글로벌 경쟁 강도", src:{ name:"강의계획서_v1.2.pdf", uploaded:"2026-09-01", note:"주차별 계획 12주차" } },
+          { text:"교재 8장 사례 토론 — 글로벌 경쟁 전략", src:{ name:"강의계획서_v1.2.pdf", uploaded:"2026-09-01", note:"주차별 계획 12주차" } }
+        ]
+      },
+      prep:[
+        { kind:"발표", text:"3조 조별 발표 — 우리 조(3조) 발표일", when:"2026-12-17(목) 13주차", status:"준비 중", src:{ name:"공지: 13주차 조별발표 순서 안내", uploaded:"2026-12-09" } },
+        { kind:"과제", text:"사례분석 리포트 제출", when:"2026-12-15(화) 23:59", status:"제출 완료 · 2026-12-14 21:02", src:{ name:"과제 게시판: 사례분석 리포트", uploaded:"2026-11-25" } }
+      ]
+    }
+  },
+  {
+    id:"sta2103", name:"데이터분석기초", short:"데이터분석", code:"STA2103-02", alias:"가상 과목 B", credits:3,
+    schedule:{ days:[1,3], dayLabel:"월·수", period:"3교시", time:"13:00–14:15", room:"자연관 105" },
+    syllabus:{ name:"데이터분석기초 강의계획서_v1.0.pdf", uploaded:"2026-09-01" },
+    attendance:{
+      clarity:"clear",
+      raw:[
+        "결석 5회 이상은 F학점으로 처리한다.",
+        "결석 1회당 총점(100점 기준)에서 1.5점을 감점한다.",
+        "지각 1회당 총점에서 1점을 감점한다.",
+        "지각을 결석으로 환산하는 기준은 별도로 두지 않는다."
+      ],
+      rules:{ fAbsences:5, absencePenalty:1.5, latePenalty:1, latePerAbsence:null, lateConversion:false },
+      records:[
+        { id:"a-s1", date:"2026-11-16", type:"present", status:"confirmed", note:"" },
+        { id:"a-s2", date:"2026-11-18", type:"present", status:"confirmed", note:"" },
+        { id:"a-s3", date:"2026-11-23", type:"present", status:"confirmed", note:"" },
+        { id:"a-s4", date:"2026-11-25", type:"present", status:"confirmed", note:"" },
+        { id:"a-s5", date:"2026-12-02", type:"present", status:"confirmed", note:"" },
+        { id:"a-s6", date:"2026-12-07", type:"late",    status:"confirmed", note:"실습실 이동 지연(9분)" },
+        { id:"a-s7", date:"2026-12-09", type:"late",    status:"confirmed", note:"10분 지각" }
+      ]
+    },
+    participation:{
+      clarity:"clear",
+      raw:[
+        "실습 결과 발표 1회당 0.7점을 가산한다.",
+        "질문 1회당 0.3점을 가산한다.",
+        "참여 가산점은 최대 1.5점까지 인정한다."
+      ],
+      rules:{ question:0.3, presentation:0.7, cap:1.5 },
+      records:[
+        { id:"p-s1", date:"2026-11-25", type:"presentation", count:1, note:"기술통계 실습 결과 발표" }
+      ]
+    },
+    briefing:{
+      today:{ has:false, week:"12주차 2차시" },
+      last:{
+        date:"2026-12-09", week:"12주차 2차시",
+        items:[
+          { text:"단순 선형회귀의 잔차 진단(정규성·등분산) 확인 절차", src:{ name:"12주차 실습자료_회귀분석 안내.pdf", uploaded:"2026-12-08" } },
+          { text:"이상치 제거 기준 — IQR 1.5배 규칙 적용", src:{ name:"12주차 실습자료_회귀분석 안내.pdf", uploaded:"2026-12-08" } }
+        ]
+      },
+      plan:{
+        week:"13주차 1차시",
+        items:[
+          { text:"다중회귀 — 변수 선택과 과적합", src:{ name:"강의계획서_v1.0.pdf", uploaded:"2026-09-01", note:"주차별 계획 13주차" } }
+        ]
+      },
+      prep:[
+        { kind:"과제", text:"데이터분석 과제 4 (다중회귀) 제출", when:"2026-12-14(월) 23:59", status:"미제출", src:{ name:"과제 게시판: 과제 4", uploaded:"2026-12-07" } }
+      ]
+    }
+  },
+  {
+    id:"cul2205", name:"유럽문화의이해", short:"유럽문화", code:"CUL2205-01", alias:"가상 과목 C", credits:2,
+    schedule:{ days:[3], dayLabel:"수", period:"1·2교시", time:"09:00–10:15", room:"인문관 201" },
+    syllabus:{ name:"유럽문화의이해 강의계획서_v1.1.pdf", uploaded:"2026-09-01" },
+    attendance:{
+      clarity:"clear",
+      raw:[
+        "결석 4회 이상은 F학점으로 처리한다.",
+        "지각 3회는 결석 1회로 환산한다.",
+        "결석 1회당 총점(100점 기준)에서 2점을 감점한다."
+      ],
+      rules:{ fAbsences:4, absencePenalty:2, latePenalty:0, latePerAbsence:3, lateConversion:true },
+      records:[
+        { id:"a-c1", date:"2026-11-04", type:"present", status:"confirmed", note:"" },
+        { id:"a-c2", date:"2026-11-11", type:"present", status:"confirmed", note:"" },
+        { id:"a-c3", date:"2026-11-18", type:"absent",  status:"confirmed", note:"" },
+        { id:"a-c4", date:"2026-11-25", type:"absent",  status:"confirmed", note:"" },
+        { id:"a-c5", date:"2026-12-02", type:"absent",  status:"pending",   note:"공결 신청 2026-12-05 · 심사 중" }
+      ]
+    },
+    participation:{
+      clarity:"clear",
+      raw:[
+        "수업 중 질문 1회당 0.5점을 가산한다.",
+        "조별 발표 1회당 1.0점을 가산한다.",
+        "참여 가산점은 최대 2.0점까지 인정한다."
+      ],
+      rules:{ question:0.5, presentation:1.0, cap:2.0 },
+      records:[
+        { id:"p-c1", date:"2026-11-04", type:"question", count:1, note:"중부유럽 도시화 배경 질문" },
+        { id:"p-c2", date:"2026-11-11", type:"question", count:1, note:"합스부르크 문화 정책 질문" },
+        { id:"p-c3", date:"2026-11-18", type:"question", count:1, note:"19세기 도시 확장 질문" },
+        { id:"p-c4", date:"2026-11-25", type:"question", count:1, note:"산업화와 인구 이동 질문" },
+        { id:"p-c5", date:"2026-12-09", type:"question", count:1, note:"도시 계획 비교 질문" }
+      ]
+    },
+    briefing:{
+      today:{ has:false, week:"12주차" },
+      last:{
+        date:"2026-12-09", week:"12주차",
+        items:[
+          { text:"중부유럽 도시문화 — 빈·프라하의 19세기 도시 확장과 링(Ring) 계획", src:{ name:"12주차_중부유럽 도시문화.pdf", uploaded:"2026-12-08" } }
+        ]
+      },
+      plan:{
+        week:"13주차",
+        items:[
+          { text:"발칸 지역의 언어와 정체성 — 언어 경계와 국민국가 형성", src:{ name:"강의계획서_v1.1.pdf", uploaded:"2026-09-01", note:"주차별 계획 13주차" } }
+        ]
+      },
+      prep:[
+        { kind:"발표", text:"조별 발표(11/18) — 완료", when:"2026-11-18(수) 12주차", status:"공식 인정 1.0점", src:{ name:"성적 > 참여 평가(교수자 입력)", uploaded:"2026-11-20" } },
+        { kind:"과제", text:"기말 페이퍼 제출", when:"2026-12-18(금) 23:59", status:"미제출", src:{ name:"공지: 기말 페이퍼 주제 및 분량 안내", uploaded:"2026-12-02" } }
+      ]
+    }
+  },
+  {
+    id:"soc1102", name:"사회과학글쓰기", short:"사회글쓰기", code:"GEW1102-03", alias:"가상 과목 D", credits:2,
+    schedule:{ days:[4], dayLabel:"목", period:"5교시", time:"15:00–16:15", room:"인문관 105" },
+    syllabus:{ name:"사회과학글쓰기 강의계획서_v0.9(수정중).pdf", uploaded:"2026-09-01" },
+    attendance:{
+      clarity:"ambiguous",
+      raw:[
+        "출결은 성적에 반영한다.",
+        "세부 결석·지각 처리 기준은 개강 후 별도 공지한다."
+      ],
+      rules:null,
+      records:[
+        { id:"a-g1", date:"2026-11-05", type:"present", status:"confirmed", note:"" },
+        { id:"a-g2", date:"2026-11-12", type:"present", status:"confirmed", note:"" },
+        { id:"a-g3", date:"2026-11-19", type:"late",    status:"confirmed", note:"15분 지각" },
+        { id:"a-g4", date:"2026-11-26", type:"present", status:"confirmed", note:"" },
+        { id:"a-g5", date:"2026-12-03", type:"present", status:"confirmed", note:"" }
+      ]
+    },
+    participation:{
+      clarity:"none",
+      raw:["강의계획서에 참여 가산점 기준이 기재되어 있지 않다."],
+      rules:null,
+      records:[
+        { id:"p-g1", date:"2026-11-19", type:"question", count:1, note:"반론 처리 방식 질문" }
+      ]
+    },
+    briefing:{
+      today:{ has:true, week:"12주차" },
+      last:{ date:"2026-12-03", week:"11주차", items:[], missing:"12/3(목) 차시의 강의자료가 e-Class에 등록되어 있지 않아 학습 내용 요약을 생성하지 않았습니다." },
+      plan:{
+        week:"12주차",
+        items:[
+          { text:"논증 구조와 반론 처리 — 주장·근거·반론·재반론", src:{ name:"강의계획서_v0.9(수정중).pdf", uploaded:"2026-09-01", note:"주차별 계획 12주차" } }
+        ]
+      },
+      prep:[
+        { kind:"과제", text:"기말 에세이 제출", when:"2026-12-18(금) 23:59", status:"미제출", src:{ name:"공지: 기말 에세이 주제 안내", uploaded:"2026-11-27" } }
+      ]
+    }
+  }
+];
+
+/* 교수자 공식 인정 기록 — 읽기 전용(시제품에서는 e-Class에서 불러온 샘플) */
+const OFFICIAL = {
+  bus2101:[],
+  sta2103:[],
+  cul2205:[
+    { id:"o-c1", date:"2026-11-18", type:"presentation", count:1, points:1.0, note:"조별 발표 — 교수자 공식 인정", srcName:"성적 > 참여 평가(교수자 입력)", srcUploaded:"2026-11-20" }
+  ],
+  soc1102:[]
+};
+
+/* 캘린더 이벤트 — 날짜별 수업/자료/과제/공지 (모두 샘플) */
+const EVENTS = {
+  "2026-11-30":{ lectures:[{c:"sta2103"}], materials:[], assignments:[], notices:[] },
+  "2026-12-01":{ lectures:[{c:"bus2101"}], materials:[{c:"bus2101", name:"11주차 강의자료_글로벌경영환경.pdf", uploaded:"2026-11-30"}], assignments:[], notices:[] },
+  "2026-12-02":{ lectures:[{c:"sta2103"},{c:"cul2205"}], materials:[
+      {c:"sta2103", name:"11주차 실습자료_기술통계.pdf", uploaded:"2026-12-01"},
+      {c:"cul2205", name:"11주차_중부유럽 개관.pdf", uploaded:"2026-12-01"}],
+    assignments:[], notices:[{c:"cul2205", title:"기말 페이퍼 주제 및 분량 안내", uploaded:"2026-12-02"}] },
+  "2026-12-03":{ lectures:[{c:"bus2101"},{c:"soc1102"}], materials:[
+      {c:"bus2101", name:"11주차 수업 사례 카드.pdf", uploaded:"2026-12-02"}],
+    assignments:[], notices:[] },
+  "2026-12-07":{ lectures:[{c:"sta2103"}], materials:[
+      {c:"sta2103", name:"12주차 실습자료_회귀분석 안내.pdf", uploaded:"2026-12-06"}],
+    assignments:[{c:"sta2103", title:"데이터분석 과제 3 (회귀 진단)", due:"2026-12-07 23:59", status:"제출 완료", submittedAt:"2026-12-06 20:41"}], notices:[] },
+  "2026-12-08":{ lectures:[{c:"bus2101"}], materials:[
+      {c:"bus2101", name:"12주차 강의자료_글로벌시장진입.pdf", uploaded:"2026-12-07"},
+      {c:"bus2101", name:"12주차 수업 사례 카드.pdf", uploaded:"2026-12-07"}],
+    assignments:[], notices:[] },
+  "2026-12-09":{ lectures:[{c:"sta2103"},{c:"cul2205"}], materials:[
+      {c:"sta2103", name:"12주차 실습자료_회귀분석 안내.pdf", uploaded:"2026-12-08"},
+      {c:"cul2205", name:"12주차_중부유럽 도시문화.pdf", uploaded:"2026-12-08"}],
+    assignments:[], notices:[] },
+  "2026-12-10":{ lectures:[{c:"bus2101"},{c:"soc1102"}], materials:[
+      {c:"bus2101", name:"13주차 강의자료_산업구조분석.pdf", uploaded:"2026-12-09"}],
+    assignments:[], notices:[{c:"bus2101", title:"13주차 조별발표 순서 안내", uploaded:"2026-12-09"}] },
+  "2026-12-14":{ lectures:[{c:"sta2103"}], materials:[
+      {c:"sta2103", name:"13주차 실습자료_다중회귀.pdf", uploaded:"2026-12-13"}],
+    assignments:[{c:"sta2103", title:"데이터분석 과제 4 (다중회귀)", due:"2026-12-14 23:59", status:"미제출", submittedAt:null}], notices:[] },
+  "2026-12-15":{ lectures:[{c:"bus2101"}], materials:[
+      {c:"bus2101", name:"13주차 수업 사례 카드.pdf", uploaded:"2026-12-14"}],
+    assignments:[{c:"bus2101", title:"사례분석 리포트", due:"2026-12-15 23:59", status:"제출 완료", submittedAt:"2026-12-14 21:02"}], notices:[] },
+  "2026-12-16":{ lectures:[{c:"sta2103"},{c:"cul2205"}], materials:[
+      {c:"sta2103", name:"14주차 실습자료_모형평가.pdf", uploaded:"2026-12-15"},
+      {c:"cul2205", name:"13주차_발칸의 언어와 정체성.pdf", uploaded:"2026-12-15"}],
+    assignments:[], notices:[] },
+  "2026-12-17":{ lectures:[{c:"bus2101"},{c:"soc1102"}], materials:[
+      {c:"bus2101", name:"14주차 발표 자료 안내.pdf", uploaded:"2026-12-16"}],
+    assignments:[], notices:[{c:"bus2101", title:"조별발표 당일 유의사항", uploaded:"2026-12-16"}] },
+  "2026-12-18":{ lectures:[], materials:[], assignments:[
+      {c:"cul2205", title:"기말 페이퍼", due:"2026-12-18 23:59", status:"미제출", submittedAt:null},
+      {c:"soc1102", title:"기말 에세이", due:"2026-12-18 23:59", status:"미제출", submittedAt:null}],
+    notices:[] }
+};
+
+const TYPE_LABEL = { present:"출석", late:"지각", absent:"결석", excused:"공결" };
+const PART_LABEL = { question:"질문", presentation:"발표", other:"기타" };
+
+/* ============================================================================
+   2. 상태 저장
+   ============================================================================ */
+const clone = (o) => JSON.parse(JSON.stringify(o));
+
+function sampleState(){
+  const att = {}, part = {}, chat = {};
+  COURSES.forEach(c=>{
+    att[c.id]  = clone(c.attendance.records);
+    part[c.id] = clone(c.participation.records);
+    chat[c.id] = [{ role:"ai", text:"오늘 수업에서 한 참여를 말로 남겨 주세요.\n예: “오늘 질문 한 번 했어”, “어제 발표 했어”" }];
+  });
+  return {
+    v:1,
+    courseId:"bus2101",
+    tab:"briefing",
+    attendance:att,
+    participation:part,
+    chat:chat,
+    cal:{ view:"month", ym:"2026-12", selected:TODAY },
+    asOf:"2026-12-10 09:40"
+  };
+}
+
+let state = loadState();
+
+function loadState(){
+  try{
+    const raw = localStorage.getItem(STORE_KEY);
+    if(!raw) return sampleState();
+    const s = JSON.parse(raw);
+    // 스키마가 다르면 샘플로 복구
+    if(!s || s.v !== 1 || !s.attendance || !s.participation) return sampleState();
+    COURSES.forEach(c=>{ if(!s.attendance[c.id]) s.attendance[c.id] = clone(c.attendance.records);
+                         if(!s.participation[c.id]) s.participation[c.id] = clone(c.participation.records);
+                         if(!s.chat || !s.chat[c.id]) { s.chat = s.chat||{}; s.chat[c.id]=[{role:"ai",text:"오늘 수업에서 한 참여를 말로 남겨 주세요."}]; } });
+    if(!s.cal) s.cal = { view:"month", ym:"2026-12", selected:TODAY };
+    return s;
+  }catch(e){ return sampleState(); }
+}
+
+function save(){
+  try{
+    localStorage.setItem(STORE_KEY, JSON.stringify(state));
+    setSaveFlag("저장됨 · " + nowHM());
+  }catch(e){
+    setSaveFlag("저장 불가(브라우저 설정)");
+  }
+}
+function setSaveFlag(text){
+  const el = document.getElementById("saveFlag");
+  if(el) el.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 6L9 17l-5-5"/></svg> ' + esc(text);
+}
+function seoulNow(){
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone:"Asia/Seoul", year:"numeric", month:"2-digit", day:"2-digit",
+    hour:"2-digit", minute:"2-digit", hourCycle:"h23"
+  }).formatToParts(new Date());
+  const g = (t)=> (parts.find(p=>p.type===t) || {}).value || "00";
+  return { date: g("year")+"-"+g("month")+"-"+g("day"), hm: g("hour")+":"+g("minute") };
+}
+function nowHM(){ return seoulNow().hm; }
+function touchAsOf(){ const n = seoulNow(); state.asOf = n.date + " " + n.hm; }
+
+/* ============================================================================
+   3. 계산 엔진 (순수 함수) — NFR-01
+   ----------------------------------------------------------------------------
+   · 같은 규정 + 같은 기록 → 항상 같은 결과 (난수·현재시각 사용 금지)
+   · 규정이 모호하면 계산하지 않고 status:'no-rule'
+   · 기록이 없으면 status:'no-records'
+   ============================================================================ */
+const r1 = (n) => Math.round(n * 10) / 10;
+const f1 = (n) => (Math.round(n * 10) / 10).toFixed(1);
+
+const Calc = {
+  attendance(course, records){
+    const list = Array.isArray(records) ? records : [];
+    const counts = { present:0, late:0, absent:0, excused:0 };
+    list.forEach(r=>{ if(counts[r.type] !== undefined) counts[r.type]++; });
+    const pending = list.filter(r=>r.type==="absent" && r.status==="pending").length;
+
+    if(course.attendance.clarity !== "clear" || !course.attendance.rules){
+      return { status:"no-rule", counts, pending, course };
+    }
+    const rule = course.attendance.rules;
+    if(list.length === 0){
+      return { status:"no-records", counts, pending, rule, course };
+    }
+    const converted = rule.lateConversion && rule.latePerAbsence
+      ? Math.floor(counts.late / rule.latePerAbsence) : 0;
+    const absentEff = counts.absent - pending;   // 공결 인정 시
+    const absentWorst = counts.absent;           // 공결 불인정 시
+
+    const absences = (n) => n + converted;
+    const penalty = (n) => r1(absences(n) * rule.absencePenalty + counts.late * rule.latePenalty);
+
+    const scen = [];
+    if(pending > 0){
+      scen.push({ key:"best",  label:"공결이 인정될 경우", absences:absences(absentEff), penalty:penalty(absentEff) });
+      scen.push({ key:"worst", label:"공결이 인정되지 않을 경우", absences:absences(absentWorst), penalty:penalty(absentWorst) });
+    } else {
+      scen.push({ key:"only", label:"현재 기록 기준", absences:absences(absentWorst), penalty:penalty(absentWorst) });
+    }
+    scen.forEach(s=>{
+      s.remaining = rule.fAbsences - s.absences;
+      s.reachesF = s.absences >= rule.fAbsences;
+      s.nextReachesF = (s.absences + 1) >= rule.fAbsences;
+    });
+
+    // headline = 가장 확정적인(공결 반영) 시나리오
+    const head = scen[0];
+    return {
+      status:"ok", counts, pending, rule, converted, course,
+      absences: head.absences,
+      penalty: head.penalty,
+      penaltyMin: Math.min.apply(null, scen.map(s=>s.penalty)),
+      penaltyMax: Math.max.apply(null, scen.map(s=>s.penalty)),
+      remaining: head.remaining,
+      reachesF: head.reachesF,
+      nextReachesF: head.nextReachesF,
+      needsCheck: pending > 0,
+      scenarios: scen,
+      asOf: state.asOf
+    };
+  },
+
+  participation(course, records){
+    const list = Array.isArray(records) ? records : [];
+    const q = list.filter(r=>r.type==="question").reduce((a,r)=>a + (r.count||1), 0);
+    const p = list.filter(r=>r.type==="presentation").reduce((a,r)=>a + (r.count||1), 0);
+    const counts = { question:q, presentation:p, records:list.length };
+    const rule = course.participation.rules;
+    if(course.participation.clarity !== "clear" || !rule){
+      return { status:"no-rule", counts, records:list, course, estimated:null };
+    }
+    if(list.length === 0){
+      return { status:"no-records", counts, records:list, course, rule, raw:0, estimated:0, capApplied:false,
+               perType:[{type:"question",label:"질문",count:0,unit:rule.question,subtotal:0},
+                        {type:"presentation",label:"발표",count:0,unit:rule.presentation,subtotal:0}] };
+    }
+    const qs = r1(q * (rule.question || 0));
+    const ps = r1(p * (rule.presentation || 0));
+    const raw = r1(qs + ps);
+    const cap = (rule.cap === null || rule.cap === undefined) ? null : rule.cap;
+    const est = cap === null ? raw : Math.min(raw, cap);
+    const capApplied = cap !== null && raw > cap + 1e-9;
+    return {
+      status:"ok", counts, records:list, course, rule,
+      perType:[
+        { type:"question", label:"질문", count:q, unit:rule.question, subtotal:qs },
+        { type:"presentation", label:"발표", count:p, unit:rule.presentation, subtotal:ps }
+      ],
+      raw, cap, capApplied, estimated:r1(est), estimatedBeforeCap:raw
+    };
+  }
+};
+
+/* ============================================================================
+   4. 유틸
+   ============================================================================ */
+function esc(s){
+  return String(s == null ? "" : s)
+    .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+}
+function courseById(id){ return COURSES.find(c=>c.id===id); }
+function ymd(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function parseYMD(s){ const [y,m,d] = s.split("-").map(Number); return new Date(y, m-1, d); }
+function dowOf(s){ return DOW_KO[parseYMD(s).getDay()]; }
+function labelDate(s){
+  const d = parseYMD(s);
+  return (d.getMonth()+1) + "월 " + d.getDate() + "일(" + DOW_KO[d.getDay()] + ")";
+}
+function fullDate(s){ const d = parseYMD(s); return d.getFullYear()+"년 "+(d.getMonth()+1)+"월 "+d.getDate()+"일("+DOW_KO[d.getDay()]+")"; }
+function srcChip(name, uploaded, note){
+  return '<span class="src" title="출처: '+esc(name)+' · 업로드 '+esc(uploaded)+'">'+svg("clip")+' <b>'+esc(name)+'</b><span>· '+esc(uploaded)+(note?' · '+esc(note):'')+'</span></span>';
+}
+function toast(msg){
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("is-on");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(()=>t.classList.remove("is-on"), 2600);
+}
+function attRecords(id){ return state.attendance[id] || []; }
+function partRecords(id){ return state.participation[id] || []; }
+function selectedCourse(){ return courseById(state.courseId) || COURSES[0]; }
+
+/* ============================================================================
+   5. 렌더링
+   ============================================================================ */
+function renderAll(){
+  document.querySelectorAll(".tab").forEach(b=>{
+    const on = b.dataset.tab === state.tab;
+    b.setAttribute("aria-selected", on ? "true" : "false");
+  });
+  document.querySelectorAll(".panel").forEach(p=>{
+    p.hidden = p.id !== "panel-" + state.tab;
+  });
+  renderCourseSelect();
+  renderBriefing();
+  renderCalendar();
+  renderAttendance();
+  renderParticipation();
+  const results = runTests();      // 탭 2·3 렌더 이후 DOM 검사 포함
+  renderVerify(results);
+  syncForms();
+}
+
+function renderCourseSelect(){
+  const sel = document.getElementById("courseSelect");
+  sel.innerHTML = COURSES.map(c=>{
+    const num = c.attendance.clarity === "clear" ? "" : " (규정 확인 필요)";
+    return '<option value="'+c.id+'"'+(c.id===state.courseId?' selected':'')+'>'+esc(c.name)+" · "+esc(c.code)+num+'</option>';
+  }).join("");
+}
+
+/* ---------- 탭 1: 브리핑 ---------- */
+function renderBriefing(){
+  const c = selectedCourse();
+  const b = c.briefing;
+  document.getElementById("briefingDateChip").textContent = fullDate(TODAY) + " · " + TERM;
+
+  const sch = c.schedule;
+  const head = b.today.has
+    ? '<div class="brief-top">'
+      + '<div class="brief-course">'
+        + '<span class="card__ico ico-em" aria-hidden="true">'+svg("book")+'</span>'
+        + '<div><h3>'+esc(c.name)+'</h3>'
+        + '<div class="brief-when">'+svg("clock")+' '+esc(sch.time)+' · '+esc(sch.room)+' · '+esc(sch.dayLabel)+' '+esc(sch.period)
+        + ' <span class="badge b-act">오늘 수업</span></div></div>'
+      + '</div>'
+      + '<div class="chips"><span class="badge b-plan">'+esc(b.today.week||"")+'</span>'
+      + '<span class="badge b-src">'+esc(c.alias)+' · 샘플</span></div>'
+      + '</div>'
+    : '<div class="brief-top">'
+      + '<div class="brief-course">'
+        + '<span class="card__ico ico-sl" aria-hidden="true">'+svg("book")+'</span>'
+        + '<div><h3>'+esc(c.name)+'</h3>'
+        + '<div class="brief-when">'+svg("clock")+' '+esc(sch.dayLabel)+' '+esc(sch.period)+' · '+esc(sch.time)+' · '+esc(sch.room)
+        + ' <span class="badge b-done">오늘 수업 없음</span></div></div>'
+      + '</div>'
+      + '<div class="chips"><span class="badge b-src">'+esc(c.alias)+' · 샘플</span></div>'
+      + '</div>';
+
+  let html = head;
+
+  if(!b.today.has){
+    html += '<div class="alert alert--slate" style="margin-bottom:14px">'+svg("info")
+      + '<div><b>오늘('+fullDate(TODAY)+')은 '+esc(sch.dayLabel)+' 수업 요일이 아닙니다.</b><br>'
+      + '다음 수업은 '+fullDate(nextClassDate(c))+' '+esc(sch.time)+' · '+esc(sch.room)+' 입니다.</div></div>';
+  }
+
+  // ① 지난 차시
+  html += '<div class="brief-block"><div class="brief-block__head">'
+    + '<span class="brief-block__title">지난 차시</span>'
+    + '<span class="badge b-act">실제 수업</span>'
+    + '<span class="tiny muted">'+esc(b.last.date ? labelDate(b.last.date) : "")+' '+(b.last.week?'· '+esc(b.last.week):'')+'</span>'
+    + '</div>';
+  if(b.last.items && b.last.items.length){
+    b.last.items.forEach(it=>{
+      html += '<div class="brief-item"><span class="brief-item__mark ico-em">'+svg("check")+'</span>'
+        + '<div class="brief-item__body">'+esc(it.text)+'<br>'+srcChip(it.src.name, it.src.uploaded, it.src.note)+'</div></div>';
+    });
+  } else {
+    html += '<div class="empty">'+svg("info")+'<div><strong>지난 차시 자료 없음</strong><br>'+esc(b.last.missing || "등록된 차시 자료가 없어 요약을 생성하지 않았습니다.")+'</div></div>';
+  }
+  html += '</div>';
+
+  // ② 오늘 예정
+  html += '<div class="brief-block"><div class="brief-block__head">'
+    + '<span class="brief-block__title">오늘 예정</span>'
+    + '<span class="badge b-plan">계획서 예정</span>'
+    + '<span class="tiny muted">'+esc(b.plan.week||"")+'</span>'
+    + '<span class="tiny muted">· 실제 진도와 다를 수 있음</span>'
+    + '</div>';
+  if(b.plan.items && b.plan.items.length){
+    b.plan.items.forEach(it=>{
+      html += '<div class="brief-item"><span class="brief-item__mark ico-in">'+svg("book")+'</span>'
+        + '<div class="brief-item__body">'+esc(it.text)+'<br>'+srcChip(it.src.name, it.src.uploaded, it.src.note)+'</div></div>';
+    });
+  } else {
+    html += '<div class="empty">'+svg("info")+'<div><strong>금일 수업 계획 없음</strong><br>강의계획서에 해당 주차 계획이 등록되어 있지 않아 예정 내용을 표시하지 않습니다.</div></div>';
+  }
+  html += '</div>';
+
+  // ③ 준비 사항
+  html += '<div class="brief-block"><div class="brief-block__head">'
+    + '<span class="brief-block__title">발표 · 과제 준비</span>'
+    + '<span class="tiny muted">공지·과제 게시판 기준</span></div>';
+  if(b.prep && b.prep.length){
+    b.prep.forEach(p=>{
+      const ok = /완료|인정/.test(p.status||"");
+      html += '<div class="brief-item"><span class="brief-item__mark '+(ok?"ico-bl":"ico-am")+'">'+(p.kind==="발표"?svg("mic"):svg("chart"))+'</span>'
+        + '<div class="brief-item__body"><b>'+esc(p.text)+'</b>'
+        + ' <span class="badge '+(ok?"b-done":"b-pend")+'">'+esc(p.kind)+' · '+esc(p.status)+'</span>'
+        + '<div class="tiny muted" style="margin-top:2px">'+svg("clock")+' '+esc(p.when)+'</div>'
+        + srcChip(p.src.name, p.src.uploaded)+'</div></div>';
+    });
+  } else {
+    html += '<div class="empty">'+svg("info")+'<div><strong>준비 사항 없음</strong><br>등록된 발표·토론·과제 공지가 없습니다.</div></div>';
+  }
+  html += '</div>';
+
+  html += '<div class="note-line">'+svg("info")
+    + '<span>자료에 <b>명시된 내용만</b> 정리했습니다. 업로드된 자료에 없는 내용은 생성하지 않으며, 표시된 출처에서 원문을 확인할 수 있습니다.</span></div>';
+
+  document.getElementById("briefingCard").innerHTML = html;
+
+  // 오늘 다른 수업
+  const others = todayClasses().filter(x=>x.course.id !== c.id);
+  const box = document.getElementById("todayOthers");
+  if(!others.length){
+    box.innerHTML = '<div class="empty">'+svg("info")+'<div>오늘 다른 과목 수업은 없습니다.</div></div>';
+  } else {
+    box.innerHTML = others.map(x=>{
+      const cc = x.course, bb = cc.briefing;
+      const first = (bb.plan.items && bb.plan.items[0]) ? bb.plan.items[0].text : "계획서 예정 내용 없음";
+      return '<div class="other-item">'
+        + '<div class="other-item__time">'+esc(cc.schedule.time.split("–")[0])+'</div>'
+        + '<div class="other-item__body"><div class="other-item__name">'+esc(cc.name)+'</div>'
+        + '<div class="other-item__sub">'+esc(cc.schedule.room)+' · '+esc(first)+'</div></div>'
+        + '<button class="btn btn--sm" data-action="switch-course" data-course="'+cc.id+'">보기</button>'
+        + '</div>';
+    }).join("");
+  }
+  // 이번 주 마감
+  const ups = upcomingDeadlines(7);
+  box.insertAdjacentHTML("beforeend",
+    '<div class="card__head" style="margin:16px 0 10px; padding-top:15px; border-top:1px dashed var(--line-2)">'
+    + '<div><h3 style="font-size:14px">이번 주 마감</h3><p>오늘부터 7일 안에 마감되는 과제입니다.</p></div>'
+    + '<span class="badge b-src">' + ups.filter(u=>u.status.indexOf("완료") < 0).length + '건 미제출</span></div>'
+    + (ups.length ? ups.map(u=>{
+        const done = u.status.indexOf("완료") >= 0;
+        return '<div class="other-item" style="margin-bottom:7px">'
+          + '<div class="other-item__time">' + esc(u.due.slice(5,10).replace("-","/")) + '</div>'
+          + '<div class="other-item__body"><div class="other-item__name">' + esc(u.title) + '</div>'
+          + '<div class="other-item__sub">' + esc(courseById(u.c).name) + ' · ' + esc(u.due.slice(11)) + ' 마감</div></div>'
+          + '<span class="badge ' + (done ? "b-done" : "b-todo") + '">' + esc(u.status) + '</span></div>';
+      }).join("")
+      : '<div class="empty">' + svg("info") + '<div>7일 안에 마감되는 과제가 없습니다.</div></div>')
+    + '<div class="note-line">'+svg("info")+'<span>오늘 수업이 있는 과목만 표시하며, 접근 범위는 수강 과목으로 한정됩니다.</span></div>');
+}
+
+function todayClasses(){
+  const dow = parseYMD(TODAY).getDay();
+  return COURSES.filter(c=>c.schedule.days.indexOf(dow) >= 0)
+    .map(c=>({ course:c }))
+    .sort((a,b)=>a.course.schedule.time.localeCompare(b.course.schedule.time));
+}
+function nextClassDate(c){
+  for(let i=1;i<=10;i++){
+    const d = new Date(parseYMD(TODAY).getTime() + i*86400000);
+    if(c.schedule.days.indexOf(d.getDay()) >= 0) return ymd(d);
+  }
+  return TODAY;
+}
+
+/* ---------- 탭 1: 캘린더 ---------- */
+function eventsOf(ds){
+  return EVENTS[ds] || { lectures:[], materials:[], assignments:[], notices:[] };
+}
+function upcomingDeadlines(days){
+  const out = [];
+  for(let i=0;i<=days;i++){
+    const d = new Date(parseYMD(TODAY).getTime() + i*86400000);
+    const e = eventsOf(ymd(d));
+    e.assignments.forEach(a=>out.push(a));
+  }
+  return out.sort((a,b)=> a.due < b.due ? -1 : 1);
+}
+function hasEvents(ds){
+  const e = eventsOf(ds);
+  return (e.lectures.length + e.materials.length + e.assignments.length + e.notices.length) > 0;
+}
+
+function renderCalendar(){
+  const view = state.cal.view;
+  document.querySelectorAll('[data-action="cal-view"]').forEach(b=>{
+    b.setAttribute("aria-pressed", b.dataset.view === view ? "true" : "false");
+  });
+  const grid = document.getElementById("calGrid");
+  grid.className = (view === "week") ? "cal-week" : "cal";
+  const [y,m] = state.cal.ym.split("-").map(Number);
+  document.getElementById("calLabel").textContent = y + "년 " + m + "월";
+
+  if(view === "week"){ grid.innerHTML = renderWeek(); renderDayDetail(); return; }
+
+  const first = new Date(y, m-1, 1);
+  const startIdx = (first.getDay() + 6) % 7;            // 월요일 시작
+  const days = new Date(y, m, 0).getDate();
+  const cells = Math.ceil((startIdx + days) / 7) * 7;
+  let html = ["월","화","수","목","금","토","일"].map(d=>'<div class="cal__dow">'+d+'</div>').join("");
+
+  for(let i=0;i<cells;i++){
+    const d = new Date(y, m-1, 1 - startIdx + i);
+    const ds = ymd(d);
+    const out = d.getMonth() !== m-1;
+    const cls = ["cal-cell"];
+    if(out) cls.push("is-out");
+    if(ds === TODAY) cls.push("is-today");
+    if(ds === state.cal.selected) cls.push("is-selected");
+    if(d.getDay() === 0) cls.push("is-sun");
+    html += '<button class="'+cls.join(" ")+'" data-action="cal-select" data-date="'+ds+'" aria-label="'+fullDate(ds)+'">';
+    html += '<span class="cal-cell__d">'+d.getDate()+(ds===TODAY?' <span class="cal-cell__today">오늘</span>':'')+'</span>';
+    const e = eventsOf(ds);
+    const items = [];
+    e.lectures.forEach(l=>items.push({k:"lec", t:"", n:courseById(l.c).short}));
+    e.assignments.forEach(a=>items.push({k:"asn", t:"마감·", n:courseById(a.c).short}));
+    e.materials.forEach(mm=>items.push({k:"mat", t:"자료·", n:courseById(mm.c).short}));
+    e.notices.forEach(nn=>items.push({k:"ntc", t:"공지·", n:courseById(nn.c).short}));
+    items.slice(0,3).forEach(it=>{
+      html += '<span class="ev ev--'+it.k+'" title="'+esc(it.t.trim()||"수업")+'"><i></i><span>'+esc(it.t+it.n)+'</span></span>';
+    });
+    if(items.length > 3) html += '<span class="ev-more">+'+(items.length-3)+'개</span>';
+    html += '</button>';
+  }
+  grid.innerHTML = html;
+  renderDayDetail();
+}
+
+function renderWeek(){
+  const sel = parseYMD(state.cal.selected);
+  const monday = new Date(sel.getTime() - ((sel.getDay()+6)%7)*86400000);
+  let html = "";
+  for(let i=0;i<7;i++){
+    const d = new Date(monday.getTime() + i*86400000);
+    const ds = ymd(d);
+    const e = eventsOf(ds);
+    const cls = ["cw-col"];
+    if(ds === TODAY) cls.push("is-today");
+    if(ds === state.cal.selected) cls.push("is-selected");
+    html += '<div class="'+cls.join(" ")+'">';
+    html += '<button class="cw-head" data-action="cal-select" data-date="'+ds+'"><b>'+DOW_KO[d.getDay()]+'</b><span>'+(d.getMonth()+1)+"/"+d.getDate()+'</span></button>';
+    html += '<div class="cw-body">';
+    let any = false;
+    e.lectures.forEach(l=>{ any = true;
+      html += '<div class="cw-item cw-item--lec"><b>'+esc(courseById(l.c).schedule.time.split("–")[0])+' 수업</b><span>'+esc(courseById(l.c).name)+'</span></div>'; });
+    e.assignments.forEach(a=>{ any = true;
+      html += '<div class="cw-item cw-item--asn"><b>과제 마감</b><span>'+esc(a.title)+'</span></div>'; });
+    e.materials.forEach(mm=>{ any = true;
+      html += '<div class="cw-item cw-item--mat"><b>자료 업로드</b><span>'+esc(mm.name)+'</span></div>'; });
+    e.notices.forEach(nn=>{ any = true;
+      html += '<div class="cw-item cw-item--ntc"><b>공지</b><span>'+esc(nn.title)+'</span></div>'; });
+    if(!any) html += '<div class="cw-empty">일정 없음</div>';
+    html += '</div></div>';
+  }
+  return html;
+}
+
+function renderDayDetail(){
+  const ds = state.cal.selected;
+  const e = eventsOf(ds);
+  const box = document.getElementById("dayDetail");
+  const total = e.lectures.length + e.materials.length + e.assignments.length + e.notices.length;
+
+  let html = '<div class="day"><div class="day__head"><div class="day__title">'+labelDate(ds)+'</div>'
+    + (ds===TODAY ? '<span class="badge b-act">오늘</span>' : '<span class="badge b-src">선택한 날짜</span>') + '</div>'
+    + '<div class="day__sub">수업 '+e.lectures.length+' · 자료 '+e.materials.length+' · 과제 '+e.assignments.length+' · 공지 '+e.notices.length+'</div>';
+
+  if(total === 0){
+    html += '<div class="empty">'+svg("info")+'<div><strong>정보 없음</strong><br>이 날짜에 등록된 수업·자료·과제·공지가 없습니다. (빈 화면이 아니라 “정보 없음”을 안내합니다)</div></div>';
+    html += dayActions(ds);
+    box.innerHTML = html + '</div>';
+    return;
+  }
+
+  // 수업 일정
+  html += '<div class="day-sec"><div class="day-sec__head"><h4>수업 일정</h4><span class="badge b-act">수업일</span><span class="day-sec__count">'+e.lectures.length+'</span></div>';
+  if(e.lectures.length){
+    e.lectures.forEach(l=>{
+      const c = courseById(l.c);
+      html += '<div class="day-item"><div class="day-item__top"><span class="day-item__title">'+esc(c.name)+'</span>'
+        + '<span class="badge b-src">'+esc(c.schedule.period)+'</span></div>'
+        + '<div class="day-item__meta">'+svg("clock")+' '+esc(c.schedule.time)+' · '+esc(c.schedule.room)+'</div></div>';
+    });
+  } else html += '<div class="day-none">'+svg("info")+'이 날짜에 수업 일정이 없습니다.</div>';
+  html += '</div>';
+
+  // 강의자료
+  html += '<div class="day-sec"><div class="day-sec__head"><h4>강의자료</h4><span class="badge b-off">업로드일</span><span class="day-sec__count">'+e.materials.length+'</span></div>';
+  if(e.materials.length){
+    e.materials.forEach(mm=>{
+      const c = courseById(mm.c);
+      html += '<div class="day-item"><div class="day-item__top"><span class="day-item__title">'+esc(mm.name)+'</span></div>'
+        + '<div class="day-item__meta">'+esc(c.name)+' · 업로드 '+esc(mm.uploaded)+'</div></div>';
+    });
+  } else html += '<div class="day-none">'+svg("info")+'강의자료 없음</div>';
+  html += '</div>';
+
+  // 과제
+  html += '<div class="day-sec"><div class="day-sec__head"><h4>과제</h4><span class="badge b-pend">마감일</span><span class="day-sec__count">'+e.assignments.length+'</span></div>';
+  if(e.assignments.length){
+    e.assignments.forEach(a=>{
+      const c = courseById(a.c);
+      const done = a.status.indexOf("완료") >= 0;
+      html += '<div class="day-item"><div class="day-item__top"><span class="day-item__title">'+esc(a.title)+'</span>'
+        + '<span class="badge '+(done?"b-done":"b-todo")+'">'+esc(a.status)+'</span></div>'
+        + '<div class="day-item__meta">'+esc(c.name)+' · 마감 '+esc(a.due)+(a.submittedAt?' · 제출 '+esc(a.submittedAt):'')+'</div></div>';
+    });
+  } else html += '<div class="day-none">'+svg("info")+'과제 없음</div>';
+  html += '</div>';
+
+  // 공지
+  html += '<div class="day-sec"><div class="day-sec__head"><h4>공지</h4><span class="badge b-est">게시일</span><span class="day-sec__count">'+e.notices.length+'</span></div>';
+  if(e.notices.length){
+    e.notices.forEach(nn=>{
+      const c = courseById(nn.c);
+      html += '<div class="day-item"><div class="day-item__top"><span class="day-item__title">'+esc(nn.title)+'</span></div>'
+        + '<div class="day-item__meta">'+esc(c.name)+' · 게시 '+esc(nn.uploaded)+'</div></div>';
+    });
+  } else html += '<div class="day-none">'+svg("info")+'공지 없음</div>';
+  html += '</div>';
+
+  html += dayActions(ds);
+  box.innerHTML = html + '</div>';
+}
+function dayActions(ds){
+  return '<div class="day-actions">'
+    + '<button class="btn btn--sm" data-action="goto-att" data-date="'+ds+'">'+svg("plus")+' 이 날짜로 출결 기록</button>'
+    + '<button class="btn btn--sm btn--ghost" data-action="goto-part" data-date="'+ds+'">'+svg("plus")+' 이 날짜로 참여 기록</button>'
+    + '</div>';
+}
+
+/* ---------- 탭 2: 출결 ---------- */
+function renderAttendance(){
+  const c = selectedCourse();
+  const res = Calc.attendance(c, attRecords(c.id));
+  const part = Calc.participation(c, partRecords(c.id));
+
+  document.getElementById("attCourseChip").textContent = c.name + " · " + c.code;
+  document.getElementById("attAsOfChip").textContent = "기준 시점 " + state.asOf;
+
+  /* 통계 3개 */
+  const estBadge = '<span class="badge b-est" data-badge="estimate">'+svg("warn")+' 예상</span>';
+  let stats = "";
+  if(res.status === "ok"){
+    const danger = res.scenarios.some(s=>s.reachesF || s.remaining <= 1);
+    stats += '<div class="card stat '+(danger?"stat--warn":"stat--ok")+'">'
+      + '<div class="stat__label">예상 감점 '+estBadge+'</div>'
+      + '<div class="stat__value"><span class="stat__num">'+(res.needsCheck ? f1(res.penaltyMin)+" ~ "+f1(res.penaltyMax) : "−"+f1(res.penalty))+'</span><span class="stat__unit">점 / 100</span></div>'
+      + '<div class="stat__foot">결석 '+res.counts.absent+' · 지각 '+res.counts.late+(res.converted?' · 환산 결석 +'+res.converted:'')+'</div></div>';
+    stats += '<div class="card stat">'
+      + '<div class="stat__label">환산 결석 수 '+estBadge+'</div>'
+      + '<div class="stat__value"><span class="stat__num">'+res.absences+'</span><span class="stat__unit">/ F 기준 '+res.rule.fAbsences+'회</span></div>'
+      + '<div class="stat__foot">'+(res.needsCheck?"공결 심사 중 1건(확인 필요)":(res.remaining>0?"F 기준까지 "+res.remaining+"회 남음":"F 기준 도달"))+'</div></div>';
+  } else if(res.status === "no-rule"){
+    stats += '<div class="card stat stat--muted"><div class="stat__label">예상 감점</div>'
+      + '<div class="stat__value"><span class="stat__num">계산 보류</span></div>'
+      + '<div class="stat__foot"><span class="badge b-pend">규정 모호</span> 규정 원문 확인 필요</div></div>';
+    stats += '<div class="card stat stat--muted"><div class="stat__label">환산 결석 수</div>'
+      + '<div class="stat__value"><span class="stat__num">—</span></div>'
+      + '<div class="stat__foot">임의 기준을 적용하지 않습니다</div></div>';
+  } else {
+    stats += '<div class="card stat stat--muted"><div class="stat__label">예상 감점</div>'
+      + '<div class="stat__value"><span class="stat__num">기록 없음</span></div>'
+      + '<div class="stat__foot">출결 기록을 추가하면 계산합니다</div></div>';
+    stats += '<div class="card stat stat--muted"><div class="stat__label">환산 결석 수</div>'
+      + '<div class="stat__value"><span class="stat__num">—</span></div>'
+      + '<div class="stat__foot">정확한 계산이 어렵습니다</div></div>';
+  }
+  // 세 번째: 참여 예상 가산점 (두 기능 연결)
+  if(part.status === "ok"){
+    stats += '<div class="card stat stat--info">'
+      + '<div class="stat__label">참여 예상 가산점 <span class="badge b-pend" data-badge="pending">미확정</span></div>'
+      + '<div class="stat__value"><span class="stat__num">+'+f1(part.estimated)+'</span><span class="stat__unit">점</span></div>'
+      + '<div class="stat__foot">질문 '+part.counts.question+' · 발표 '+part.counts.presentation+(part.capApplied?" · 상한 적용":"")+'</div></div>';
+  } else {
+    stats += '<div class="card stat stat--muted">'
+      + '<div class="stat__label">참여 예상 가산점</div>'
+      + '<div class="stat__value"><span class="stat__num">계산 보류</span></div>'
+      + '<div class="stat__foot">가산점 기준 미등록 — 기록만 저장</div></div>';
+  }
+  document.getElementById("attStats").innerHTML = stats;
+
+  /* 규정 카드 */
+  let ruleHtml = '<div class="card__head"><div><h3><span class="card__ico ico-in" aria-hidden="true">'+svg("book")+'</span>강의계획서 출결 규정</h3>'
+    + '<p>'+srcChip(c.syllabus.name, c.syllabus.uploaded).replace('<span class="src"','<span class="src" style="border:0;background:none;padding:0"')+'</p></div>'
+    + (c.attendance.clarity === "clear"
+        ? '<span class="badge b-act">규정 명확 · 계산 가능</span>'
+        : '<span class="badge b-pend">계산 보류 · 규정 모호</span>')
+    + '</div>';
+  ruleHtml += '<ul class="rule-list">' + c.attendance.raw.map((t,i)=>'<li><b>'+(i+1)+'</b><span>'+esc(t)+'</span></li>').join("") + '</ul>';
+  if(c.attendance.rules){
+    ruleHtml += '<div class="legend" style="margin:12px 0 0">'
+      + '<span class="chip">F 기준 결석 '+c.attendance.rules.fAbsences+'회</span>'
+      + '<span class="chip">결석 1회 −'+f1(c.attendance.rules.absencePenalty)+'점</span>'
+      + (c.attendance.rules.latePenalty ? '<span class="chip">지각 1회 −'+f1(c.attendance.rules.latePenalty)+'점</span>' : '<span class="chip">지각 감점 없음</span>')
+      + (c.attendance.rules.lateConversion ? '<span class="chip">지각 '+c.attendance.rules.latePerAbsence+'회 = 결석 1회</span>' : '<span class="chip">지각 환산 기준 없음</span>')
+      + '</div>';
+  }
+  if(c.attendance.clarity !== "clear"){
+    ruleHtml += '<div class="alert alert--warn" style="margin-top:12px">'+svg("warn")
+      + '<div><b>규정이 구조적으로 명확하지 않아 계산하지 않습니다.</b><br>'
+      + '세부 기준(결석·지각 처리, 감점 폭)이 강의계획서에 없으므로 임의의 수치를 적용하지 않았습니다. '
+      + '교수자 또는 학사 부서에 확인이 필요합니다.</div></div>';
+  }
+  ruleHtml += '<div class="note-line">'+svg("info")+'<span>규정 원문은 강의계획서에서 그대로 가져왔습니다. 해석이 필요한 문장은 계산하지 않고 원문을 보여줍니다.</span></div>';
+  document.getElementById("attRuleCard").innerHTML = ruleHtml;
+
+  /* 결과 카드 */
+  document.getElementById("attResultCard").innerHTML = resultCardHtml(c, res);
+
+  /* 계산 근거 */
+  document.getElementById("attBasisCard").innerHTML = basisHtml(c, res);
+
+  /* 기록 */
+  document.getElementById("attRecordsCard").innerHTML = recordsHtml(c, res);
+
+  /* 전체 과목 요약 */
+  document.getElementById("attAllCard").innerHTML = allCoursesHtml();
+}
+
+function resultCardHtml(c, res){
+  let html = '<div class="card__head"><div><h3><span class="card__ico ico-am" aria-hidden="true">'+svg("chart")+'</span>AI 예상 결과</h3>'
+    + '<p>규정과 기록을 비교한 <b>예상치</b>입니다. 공식 성적·출결 판정이 아닙니다.</p></div>'
+    + '<span class="badge b-est" data-badge="estimate">'+svg("warn")+' 예상</span></div>';
+
+  if(res.status === "no-rule"){
+    html += '<div class="empty" style="margin-bottom:12px">'+svg("warn")+'<div><strong>계산 보류 — 규정 모호</strong><br>'
+      + '강의계획서에 출결 세부 기준이 없어 예상 감점을 계산하지 않았습니다. 규정이 확인되면 같은 화면에서 바로 계산됩니다.</div></div>'
+      + '<div class="kv"><span class="kv__k">현재 기록</span><span class="kv__v">출석 '+res.counts.present+' · 지각 '+res.counts.late+' · 결석 '+res.counts.absent+'</span></div>'
+      + '<div class="note-line">'+svg("info")+'<span>학생은 규정 원문을 확인하고, 필요하면 교수자 확인 후 ‘출결 규정’을 갱신해야 합니다.</span></div>';
+    return html;
+  }
+  if(res.status === "no-records"){
+    html += '<div class="empty">'+svg("info")+'<div><strong>출결 기록 없음</strong><br>등록된 출결 기록이 없어 정확한 계산이 어렵습니다. 아래에서 기록을 추가해 주세요.</div></div>';
+    return html;
+  }
+
+  const r = res.rule;
+  if(res.needsCheck){
+    html += '<div class="alert alert--warn" style="margin-bottom:12px">'+svg("warn")
+      + '<div><b>공결 처리 여부 확인 필요</b><br>결석 '+res.counts.absent+'회 중 '+res.pending+'회가 공결 심사 중입니다. '
+      + '확정된 결석으로 단정하지 않고 두 경우를 나누어 표시합니다.</div></div>';
+    html += '<div class="scen">';
+    res.scenarios.forEach(s=>{
+      const bad = s.remaining <= 1;
+      html += '<div class="scen__card '+(bad?"is-danger":"")+'">'
+        + '<div class="scen__label">'+esc(s.label)+' <span class="badge b-est">예상</span></div>'
+        + '<div class="scen__val">−'+f1(s.penalty)+'점</div>'
+        + '<div class="scen__sub">환산 결석 '+s.absences+'회 · '+(s.remaining>0?"F 기준까지 "+s.remaining+"회":"F 기준 도달")+'</div></div>';
+    });
+    html += '</div>';
+    const worst = res.scenarios[1];
+    if(worst && worst.nextReachesF){
+      html += '<div class="alert alert--danger" style="margin-top:12px">'+svg("warn")
+        + '<div><b>한 번 더 결석하면 F 기준 도달</b><br>공결이 인정되지 않으면 현재 환산 결석 '+worst.absences+'회로, 다음 결석 1회 시 F 기준('+r.fAbsences+'회)에 도달합니다.</div></div>';
+    }
+  } else {
+    html += '<div class="stat__value" style="margin:2px 0 2px"><span class="stat__num" style="font-size:34px">−'+f1(res.penalty)+'</span><span class="stat__unit">점 (100점 기준)</span></div>';
+    html += '<div class="bar"><div class="bar__fill '+(res.remaining<=1?"bar__fill--danger":"bar__fill--warn")+'" style="width:'+Math.min(100, Math.round(res.absences / r.fAbsences * 100))+'%"></div></div>';
+    html += '<div class="kv" style="justify-content:space-between">'
+      + '<span class="kv__k">환산 결석 '+res.absences+' / F 기준 '+r.fAbsences+'회</span>'
+      + '<span class="kv__v">'+(res.remaining>0 ? "남은 결석 "+res.remaining+"회" : "F 기준 도달")+'</span></div>';
+    if(res.nextReachesF){
+      html += '<div class="alert alert--danger" style="margin-top:12px">'+svg("warn")
+        + '<div><b>한 번 더 결석하면 F 기준 도달</b><br>현재 환산 결석 '+res.absences+'회입니다. 다음 결석 1회로 '+r.fAbsences+'회가 되어 규정상 F 처리 기준에 도달합니다.</div></div>';
+    } else {
+      html += '<div class="alert alert--ok" style="margin-top:12px">'+svg("check")
+        + '<div><b>F 기준까지 '+res.remaining+'회 남음</b><br>현재 기록 기준으로 규정상 F 처리 기준에는 아직 도달하지 않았습니다.</div></div>';
+    }
+  }
+
+  html += '<div class="two-col-split" style="margin-top:12px">'
+    + '<div class="split-card split-card--self"><div class="split-card__head"><span>AI 예상</span><span class="badge b-est" data-badge="estimate">예상</span></div>'
+    + '<div class="split-card__body">규정과 내 기록을 비교한 <b>예상 감점 '+(res.needsCheck? f1(res.penaltyMin)+"~"+f1(res.penaltyMax) : "−"+f1(res.penalty))+'점</b>. 공식 성적이 아닙니다.</div></div>'
+    + '<div class="split-card split-card--off"><div class="split-card__head"><span>공식 점수 · 출결 판정</span><span class="badge b-off" data-badge="official">공식</span></div>'
+    + '<div class="split-card__body">교수자가 확정한 값은 <b>e-Class 성적 화면</b>에서 확인합니다. 이 화면은 공식 점수를 표시하거나 확정하지 않습니다.</div></div>'
+    + '</div>';
+  html += '<div class="kv" style="margin-top:12px; padding-top:12px; border-top:1px dashed var(--sl-200)">'
+    + '<span class="kv__k">데이터 기준 시점</span><span class="kv__v">'+esc(state.asOf)+'</span>'
+    + '<span class="badge b-src">e-Class 샘플 스냅샷</span></div>';
+  html += '<div class="note-line">'+svg("info")+'<span>공결·출결 정정이 아직 반영되지 않았을 수 있습니다. 공식 출결 판정은 교수자가 확정하며, 이 화면은 어떤 값도 자동 확정하지 않습니다.</span></div>';
+  return html;
+}
+
+function basisHtml(c, res){
+  let html = '<div class="card__head"><div><h3><span class="card__ico ico-sl" aria-hidden="true">'+svg("info")+'</span>계산 근거 (NFR-01 검증용)</h3>'
+    + '<p>적용한 규정과 입력 기록, 계산식을 단계별로 표시합니다. 같은 데이터면 항상 같은 결과가 나옵니다.</p></div>'
+    + '<span class="badge b-src">'+esc(c.alias)+' · 가상 규정</span></div>';
+
+  if(res.status !== "ok"){
+    html += '<div class="alert alert--slate">'+svg("info")+'<div>'+(res.status==="no-rule"
+      ? '규정이 모호하여 계산 단계를 생성하지 않았습니다. 임의의 기준·수치를 만들지 않는 것이 이 화면의 원칙입니다.'
+      : '출결 기록이 없어 계산 단계를 생성하지 않았습니다.')+'</div></div>';
+    return html;
+  }
+  const r = res.rule, k = res.counts;
+  const convLine = r.lateConversion
+    ? (r.latePerAbsence ? '지각 '+k.late+' ÷ '+r.latePerAbsence+' = '+(k.late/r.latePerAbsence).toFixed(2)+' → 환산 결석 <em>'+res.converted+'</em>회 (환산에 못 미치는 지각은 올림하지 않음)' : '')
+    : '규정에 지각의 결석 환산 기준이 없어 환산하지 않음 → 환산 결석 <em>0</em>회';
+
+  const steps = [
+    ['등록된 기록 집계', '출석 '+k.present+' · 지각 '+k.late+' · 결석 '+k.absent+' · 공결 '+k.excused+(res.pending?' (공결 심사 중 '+res.pending+'건)':''), ''],
+    ['지각 환산', convLine, ''],
+    ['환산 결석 수', '결석 '+k.absent+' + 환산 '+res.converted+' = <em>'+res.absences+'</em>회' + (res.pending?' (공결 인정 시 '+res.scenarios[0].absences+'회)':''), ''],
+    ['결석 감점', (res.pending ? res.scenarios[0].absences+'회 × '+f1(r.absencePenalty)+'점 = ' : res.absences+'회 × '+f1(r.absencePenalty)+'점 = ') + '<b>'+f1((res.pending?res.scenarios[0].absences:res.absences)*r.absencePenalty)+'점</b>', ''],
+    ['지각 감점', r.latePenalty>0 ? k.late+'회 × '+f1(r.latePenalty)+'점 = <b>'+f1(k.late*r.latePenalty)+'점</b>' : '규정에 지각 단독 감점 기준이 없어 산정하지 않음 → <b>0점</b>', ''],
+    ['예상 감점 합계', res.needsCheck ? f1(res.penaltyMin)+' ~ '+f1(res.penaltyMax)+'점 (공결 처리 결과에 따라)' : '<b>'+f1(res.penalty)+'점</b> / 100점 기준', ''],
+    ['F 기준 판정', 'F 기준 결석 '+r.fAbsences+'회 · 현재 환산 결석 '+res.absences+'회 → ' + (res.reachesF ? '<b>F 기준 도달</b>' : '남은 결석 <b>'+res.remaining+'</b>회'), '']
+  ];
+  html += '<ol class="steps">' + steps.map((s,i)=>'<li><span class="n">'+(i+1)+'</span><span class="t"><b>'+s[0]+'</b> — '+s[1]+'</span></li>').join("") + '</ol>';
+  html += '<div class="note-line">'+svg("info")+'<span>적용 규정: '+esc(c.syllabus.name)+' ('+esc(c.syllabus.uploaded)+' 업로드) · 입력 기록: 내 출결 기록 '+attRecords(c.id).length+'건</span></div>';
+  return html;
+}
+
+function recordsHtml(c, res){
+  const list = attRecords(c.id).slice().sort((a,b)=>a.date < b.date ? 1 : -1);
+  let html = '<div class="card__head"><div><h3><span class="card__ico ico-bl" aria-hidden="true">'+svg("chart")+'</span>내 출결 기록</h3>'
+    + '<p>출석·지각·결석·공결을 추가하거나 수정하면 예상 감점이 즉시 다시 계산됩니다.</p></div>'
+    + '<div class="chips">'
+      + '<span class="chip">출석 '+res.counts.present+'</span>'
+      + '<span class="chip">지각 '+res.counts.late+'</span>'
+      + '<span class="chip">결석 '+res.counts.absent+'</span>'
+      + '<span class="chip">공결 '+res.counts.excused+'</span>'
+    + '</div></div>';
+
+  html += '<form class="form" id="attForm" autocomplete="off">'
+    + '<div class="f"><label for="attDate">날짜</label><input type="date" id="attDate" required></div>'
+    + '<div class="f"><label for="attType">유형</label><select id="attType">'
+      + '<option value="present">출석</option><option value="late">지각</option><option value="absent">결석</option><option value="excused">공결</option>'
+    + '</select></div>'
+    + '<div class="f"><label for="attStatus">처리 상태</label><select id="attStatus">'
+      + '<option value="confirmed">확정</option><option value="pending">확인 필요(공결 심사 중)</option>'
+    + '</select></div>'
+    + '<div class="f"><label for="attNote">비고</label><input type="text" id="attNote" placeholder="예: 12분 지각" maxlength="60"></div>'
+    + '<div class="actions" style="grid-column:1 / -1">'
+      + '<button class="btn btn--primary" type="submit" id="attSubmit">'+svg("plus")+' 기록 추가</button>'
+      + '<button class="btn" type="button" id="attCancel" hidden>수정 취소</button>'
+      + '<span class="tiny muted" id="attEditHint"></span>'
+    + '</div>'
+  + '</form>';
+  html += '<div class="form-err" id="attErr" hidden></div>';
+  html += '<div class="form-hint">같은 날짜에는 하나의 기록만 저장됩니다(중복 집계 방지). 기록을 지우면 계산에서도 제외됩니다.</div>';
+
+  html += '<div class="table-wrap" style="margin-top:14px"><table class="tbl"><thead><tr>'
+    + '<th>날짜</th><th>요일</th><th>유형</th><th>처리 상태</th><th>비고</th><th style="text-align:right">관리</th>'
+    + '</tr></thead><tbody>';
+  if(!list.length){
+    html += '<tr><td colspan="6"><div class="day-none">'+svg("info")+'등록된 출결 기록이 없습니다.</div></td></tr>';
+  }
+  list.forEach(r=>{
+    const pending = r.type === "absent" && r.status === "pending";
+    const typeBadge = r.type === "absent" ? (pending ? '<span class="badge b-pend">결석 · 확인 필요</span>' : '<span class="badge b-todo">결석</span>')
+      : r.type === "late" ? '<span class="badge b-est">지각</span>'
+      : r.type === "excused" ? '<span class="badge b-off">공결</span>'
+      : '<span class="badge b-act">출석</span>';
+    html += '<tr><td class="num nowrap">'+esc(r.date)+'</td><td class="nowrap">'+dowOf(r.date)+'</td><td>'+typeBadge+'</td>'
+      + '<td>'+(pending?'<span class="badge b-pend">확인 필요</span>':'<span class="badge b-done">확정</span>')+'</td>'
+      + '<td class="small muted">'+esc(r.note||"—")+'</td>'
+      + '<td><div class="row-actions">'
+        + '<button class="icon-btn" data-action="att-edit" data-id="'+esc(r.id)+'" title="수정" aria-label="수정">'+svg("edit")+'</button>'
+        + '<button class="icon-btn icon-btn--danger" data-action="att-del" data-id="'+esc(r.id)+'" title="삭제" aria-label="삭제">'+svg("trash")+'</button>'
+      + '</div></td></tr>';
+  });
+  html += '</tbody></table></div>';
+  return html;
+}
+
+function allCoursesHtml(){
+  let html = '<div class="card__head"><div><h3><span class="card__ico ico-em" aria-hidden="true">'+svg("chart")+'</span>전체 과목 요약</h3>'
+    + '<p>수강 과목 전체의 <b>예상</b> 감점과 F 기준 도달 위험을 한눈에 비교합니다.</p></div>'
+    + '<span class="badge b-est">모든 수치는 예상</span></div>';
+  html += '<div class="table-wrap"><table class="tbl"><thead><tr>'
+    + '<th>과목</th><th>규정 상태</th><th>출석</th><th>지각</th><th>결석</th><th class="num">환산 결석</th>'
+    + '<th class="num">예상 감점</th><th>F 기준</th><th>위험</th>'
+    + '</tr></thead><tbody>';
+  COURSES.forEach(c=>{
+    const res = Calc.attendance(c, attRecords(c.id));
+    let conv = "—", pen = "—", fcol = "—", risk = '<span class="badge b-src">계산 보류</span>';
+    if(res.status === "ok"){
+      conv = res.absences + "/" + res.rule.fAbsences;
+      pen = '<span data-badge="estimate">−'+f1(res.penalty)+'</span>' + (res.needsCheck?' ~ −'+f1(res.penaltyMax):'');
+      fcol = res.remaining > 0 ? "남은 "+res.remaining+"회" : "도달";
+      risk = res.scenarios.some(s=>s.reachesF) ? '<span class="badge b-danger">F 기준 도달</span>'
+        : res.scenarios.some(s=>s.remaining <= 1) ? '<span class="badge b-pend">한 번 더 결석 시 F</span>'
+        : '<span class="badge b-act">주의 단계 아님</span>';
+    } else if(res.status === "no-records"){
+      risk = '<span class="badge b-src">기록 없음</span>';
+    }
+    html += '<tr><td><b class="course-name">'+esc(c.name)+'</b><div class="tiny muted">'+esc(c.alias)+' · '+esc(c.schedule.dayLabel)+'</div></td>'
+      + '<td>'+(c.attendance.clarity==="clear"?'<span class="badge b-act">명확</span>':'<span class="badge b-pend">규정 모호</span>')+'</td>'
+      + '<td class="num">'+res.counts.present+'</td><td class="num">'+res.counts.late+'</td><td class="num">'+res.counts.absent+'</td>'
+      + '<td class="num">'+conv+'</td><td class="num nowrap">'+pen+'</td><td class="nowrap">'+fcol+'</td><td>'+risk+'</td></tr>';
+  });
+  html += '</tbody></table></div>';
+  html += '<div class="table-hint">'+svg("info")+' 표를 옆으로 넘기면 나머지 항목을 볼 수 있어요.</div>';
+  html += '<div class="table-note">'+svg("info")+'<span>“예상 감점”은 AI가 규정과 기록을 비교해 계산한 값이며, 교수자가 확정한 공식 점수가 아닙니다. 규정이 모호한 과목은 숫자를 만들지 않고 계산을 보류합니다.</span></div>';
+  return html;
+}
+
+/* ---------- 탭 3: 참여 ---------- */
+function renderParticipation(){
+  const c = selectedCourse();
+  const res = Calc.participation(c, partRecords(c.id));
+  const offs = OFFICIAL[c.id] || [];
+
+  document.getElementById("partCourseChip").textContent = c.name + " · " + c.code;
+
+  let stats = '<div class="card stat">'
+    + '<div class="stat__label">누적 참여 (자기 입력)</div>'
+    + '<div class="stat__value"><span class="stat__num">'+res.counts.question+'</span><span class="stat__unit">질문 ·</span>'
+    + '<span class="stat__num">'+res.counts.presentation+'</span><span class="stat__unit">발표</span></div>'
+    + '<div class="stat__foot"><span class="badge b-pend" data-badge="pending">미확정</span> 교수자 인정 기록과 별개</div></div>';
+
+  if(res.status === "ok"){
+    stats += '<div class="card stat stat--ok">'
+      + '<div class="stat__label">예상 가산점 <span class="badge b-est" data-badge="estimate">예상</span></div>'
+      + '<div class="stat__value"><span class="stat__num">+'+f1(res.estimated)+'</span><span class="stat__unit">점</span></div>'
+      + '<div class="stat__foot">'+(res.capApplied ? '상한 '+f1(res.cap)+'점 적용' : '상한 미적용')+' · 공식 점수 아님</div></div>';
+  } else if(res.status === "no-rule"){
+    stats += '<div class="card stat stat--muted">'
+      + '<div class="stat__label">예상 가산점</div>'
+      + '<div class="stat__value"><span class="stat__num">계산 보류</span></div>'
+      + '<div class="stat__foot">가산점 기준 미등록 — 기록만 저장</div></div>';
+  } else {
+    stats += '<div class="card stat stat--muted">'
+      + '<div class="stat__label">예상 가산점</div>'
+      + '<div class="stat__value"><span class="stat__num">기록 없음</span></div>'
+      + '<div class="stat__foot">참여 기록을 추가해 주세요</div></div>';
+  }
+
+  const offPts = offs.reduce((a,o)=>a + (o.points||0), 0);
+  stats += '<div class="card stat stat--info">'
+    + '<div class="stat__label">교수자 공식 인정 <span class="badge b-off" data-badge="official">공식</span></div>'
+    + '<div class="stat__value"><span class="stat__num">'+(offs.length? "+"+f1(offPts) : "0")+'</span><span class="stat__unit">점</span></div>'
+    + '<div class="stat__foot">'+(offs.length? offs.length+'건 · e-Class 불러오기(읽기 전용)' : '공식 인정 기록 없음')+'</div></div>';
+  document.getElementById("partStats").innerHTML = stats;
+
+  /* 기준 카드 */
+  let ruleHtml = '<div class="card__head"><div><h3><span class="card__ico ico-in" aria-hidden="true">'+svg("mic")+'</span>참여 평가 기준</h3>'
+    + '<p>'+srcChip(c.syllabus.name, c.syllabus.uploaded).replace('<span class="src"','<span class="src" style="border:0;background:none;padding:0"')+'</p></div>'
+    + (res.status === "no-rule" ? '<span class="badge b-pend">기준 미등록 · 계산 보류</span>' : '<span class="badge b-act">기준 명확 · 계산 가능</span>')
+    + '</div>';
+  ruleHtml += '<ul class="rule-list">'+c.participation.raw.map((t,i)=>'<li><b>'+(i+1)+'</b><span>'+esc(t)+'</span></li>').join("")+'</ul>';
+  if(c.participation.rules){
+    ruleHtml += '<div class="legend" style="margin:12px 0 0">'
+      + '<span class="chip">질문 '+f1(c.participation.rules.question)+'점</span>'
+      + '<span class="chip">발표 '+f1(c.participation.rules.presentation)+'점</span>'
+      + '<span class="chip">최대 '+f1(c.participation.rules.cap)+'점</span></div>';
+  } else {
+    ruleHtml += '<div class="alert alert--warn" style="margin-top:12px">'+svg("warn")
+      + '<div><b>가산점 기준이 명시되지 않았습니다.</b><br>참여 기록은 저장하지만 예상 점수는 계산하지 않습니다. 기준이 확인되면 기록은 그대로 두고 계산만 켜집니다.</div></div>';
+  }
+  ruleHtml += '<div class="note-line">'+svg("info")+'<span>과목마다 기준이 다르므로, 다른 과목의 기준을 임의로 적용하지 않습니다.</span></div>';
+  document.getElementById("partRuleCard").innerHTML = ruleHtml;
+
+  /* 점수 카드 */
+  let score = '<div class="card__head"><div><h3><span class="card__ico ico-am" aria-hidden="true">'+svg("chart")+'</span>‘개인 기록 기반 예상 가산점’</h3>'
+    + '<p>자기 입력 기록만으로 계산한 값입니다. 교수자 인정 여부는 별도입니다.</p></div>'
+    + (res.status === "ok" ? '<span class="badge b-est" data-badge="estimate">'+svg("warn")+' 예상 · 미확정</span>' : '<span class="badge b-src">계산 보류</span>')
+    + '</div>';
+
+  if(res.status === "ok"){
+    score += '<div class="part-rule">'
+      + '<div class="part-rule__box"><div class="k">질문</div><div class="v">'+res.counts.question+' <span class="u">회 × '+f1(res.rule.question)+'</span></div></div>'
+      + '<div class="part-rule__box"><div class="k">발표</div><div class="v">'+res.counts.presentation+' <span class="u">회 × '+f1(res.rule.presentation)+'</span></div></div>'
+      + '<div class="part-rule__box"><div class="k">계산 합계</div><div class="v">'+f1(res.raw)+' <span class="u">점</span></div></div>'
+    + '</div>';
+    score += '<div class="stat__value" style="margin:0 0 4px"><span class="stat__num" style="font-size:32px">+'+f1(res.estimated)+'</span><span class="stat__unit">점</span></div>';
+    score += '<div class="bar"><div class="bar__fill '+(res.capApplied?"bar__fill--warn":"bar__fill--ok")+'" style="width:'+Math.min(100, Math.round(res.estimated / (res.cap||res.estimated||1)*100))+'%"></div></div>';
+    score += '<div class="kv" style="justify-content:space-between"><span class="kv__k">상한 '+f1(res.cap)+'점</span>'
+      + '<span class="kv__v">'+(res.capApplied ? "상한 적용 — "+f1(res.raw)+"점 → "+f1(res.estimated)+"점" : "상한 이내")+'</span></div>';
+    score += '<div class="alert alert--warn" style="margin-top:12px">'+svg("warn")
+      + '<div><b>미확정 — 공식 가산점이 아닙니다.</b><br>내가 입력한 기록에 근거한 예상치입니다. 교수자가 인정한 기록과 다를 수 있으므로, 실제 반영 여부는 교수자 확인이 필요합니다.</div></div>';
+    score += '<div class="steps" style="margin-top:8px"><li style="border:0;padding:6px 0"><span class="n">①</span><span class="t">질문 '+res.counts.question+'회 × '+f1(res.rule.question)+' = <em>'+f1(res.counts.question*res.rule.question)+'</em></span></li>'
+      + '<li style="border:0;padding:6px 0"><span class="n">②</span><span class="t">발표 '+res.counts.presentation+'회 × '+f1(res.rule.presentation)+' = <em>'+f1(res.counts.presentation*res.rule.presentation)+'</em></span></li>'
+      + '<li style="border:0;padding:6px 0"><span class="n">③</span><span class="t">합계 '+f1(res.raw)+' → 상한 '+f1(res.cap)+' 적용 = <b>'+f1(res.estimated)+'점</b></span></li></div>';
+  } else if(res.status === "no-rule"){
+    score += '<div class="empty" style="margin-bottom:10px">'+svg("warn")+'<div><strong>예상 가산점을 계산하지 않았습니다.</strong><br>이 과목은 가산점 기준이 강의계획서에 없어 점수를 만들지 않습니다. 기록은 그대로 저장·보관됩니다(현재 '+res.counts.records+'건).</div></div>';
+    score += '<div class="kv"><span class="kv__k">저장된 기록</span><span class="kv__v">질문 '+res.counts.question+' · 발표 '+res.counts.presentation+'</span></div>';
+  } else {
+    score += '<div class="empty">'+svg("info")+'<div><strong>참여 기록 없음</strong><br>오른쪽 빠른 입력으로 기록을 추가하면 예상 가산점이 계산됩니다.</div></div>';
+  }
+  document.getElementById("partScoreCard").innerHTML = score;
+
+  /* 빠른 입력 (대화형) */
+  const msgs = (state.chat[c.id] || []).map(msg=>{
+    const cls = msg.role === "me" ? "msg msg--me" : (msg.role === "err" ? "msg msg--err" : "msg msg--ai");
+    return '<div class="'+cls+'">'+esc(msg.text)+'</div>';
+  }).join("");
+  document.getElementById("partQuickCard").innerHTML =
+    '<div class="card__head"><div><h3><span class="card__ico ico-em" aria-hidden="true">'+svg("spark")+'</span>빠른 기록 (대화형 입력)</h3>'
+    + '<p>말하듯 입력하면 과목·날짜·유형으로 저장합니다. 저장 후 예상 가산점을 다시 계산합니다.</p></div>'
+    + '<span class="badge b-src">자기 입력 기록</span></div>'
+    + '<div class="chat" id="chatBox">'+msgs+'</div>'
+    + '<form class="chat-input" id="chatForm" autocomplete="off">'
+    + '<input type="text" id="chatInput" placeholder="예: 오늘 질문 한 번 했어 / 어제 발표 했어" aria-label="참여 활동 입력">'
+    + '<button class="btn btn--primary" type="submit" aria-label="기록 저장">'+svg("send")+' 기록</button>'
+    + '</form>'
+    + '<div class="quick">'
+      + '<button type="button" data-action="quick" data-kind="question">오늘 질문 1회</button>'
+      + '<button type="button" data-action="quick" data-kind="presentation">오늘 발표 1회</button>'
+      + '<button type="button" data-action="focus-part-form">직접 입력(폼)</button>'
+    + '</div>';
+
+  /* 분리 저장 구조 설명 */
+  document.getElementById("partSepCard").innerHTML =
+    '<div class="card__head"><div><h3><span class="card__ico ico-sl" aria-hidden="true">'+svg("info")+'</span>기록의 지위 구분</h3>'
+    + '<p>NFR-02 — 두 종류의 기록은 <b>데이터 구조부터 분리</b>되어 저장됩니다.</p></div></div>'
+    + '<div class="two-col-split">'
+      + '<div class="split-card split-card--self"><div class="split-card__head"><span>자기 입력 기록</span><span class="badge b-pend" data-badge="pending">미확정</span></div>'
+        + '<div class="split-card__body">학생이 직접 입력한 활동 기록입니다. 언제든 수정·삭제할 수 있고, 예상 가산점의 근거가 됩니다.</div></div>'
+      + '<div class="split-card split-card--off"><div class="split-card__head"><span>교수자 공식 인정</span><span class="badge b-off" data-badge="official">공식</span></div>'
+        + '<div class="split-card__body">e-Class에서 불러온 <b>읽기 전용</b> 기록입니다. 이 화면에서 추가·수정할 수 없습니다(평가 입력 기능 아님).</div></div>'
+    + '</div>'
+    + '<div class="note-line">'+svg("info")+'<span>저장 위치: selfRecords['+esc(c.id)+'] / officialRecords['+esc(c.id)+'] — 서로 다른 배열로 분리 저장</span></div>';
+
+  /* 자기 입력 표 */
+  const self = partRecords(c.id).slice().sort((a,b)=>a.date < b.date ? 1 : -1);
+  let selfHtml = '<div class="card__head"><div><h3><span class="card__ico ico-am" aria-hidden="true">'+svg("mic")+'</span>자기 입력 참여 기록</h3>'
+    + '<p>'+esc(c.name)+' — 질문·발표 활동을 날짜·유형·내용으로 저장합니다. 모든 행은 <b>미확정</b> 상태입니다.</p></div>'
+    + '<button class="btn btn--sm" data-action="focus-part-form">'+svg("plus")+' 폼으로 추가</button></div>';
+
+  selfHtml += '<form class="form" id="partForm" autocomplete="off">'
+    + '<div class="f"><label for="partDate">날짜</label><input type="date" id="partDate" required></div>'
+    + '<div class="f"><label for="partType">유형</label><select id="partType"><option value="question">질문</option><option value="presentation">발표</option></select></div>'
+    + '<div class="f"><label for="partCount">횟수</label><input type="number" id="partCount" min="1" max="10" value="1"></div>'
+    + '<div class="f"><label for="partNote">내용</label><input type="text" id="partNote" placeholder="예: 시장 진입 방식 질문" maxlength="60"></div>'
+    + '<div class="actions" style="grid-column:1 / -1">'
+      + '<button class="btn btn--primary" type="submit" id="partSubmit">'+svg("plus")+' 기록 저장</button>'
+      + '<button class="btn" type="button" id="partCancel" hidden>수정 취소</button>'
+      + '<span class="tiny muted" id="partEditHint"></span>'
+    + '</div></form>';
+  selfHtml += '<div class="form-err" id="partErr" hidden></div>';
+  selfHtml += '<div class="form-hint">날짜와 유형은 필수입니다. 횟수를 2 이상으로 입력하면 “질문 2회”처럼 한 번에 기록할 수 있습니다.</div>';
+
+  selfHtml += '<div class="table-wrap" style="margin-top:14px"><table class="tbl"><thead><tr>'
+    + '<th>날짜</th><th>유형</th><th class="num">횟수</th><th>내용</th><th>지위</th><th style="text-align:right">관리</th>'
+    + '</tr></thead><tbody>';
+  if(!self.length){
+    selfHtml += '<tr><td colspan="6"><div class="day-none">'+svg("info")+'등록된 참여 기록이 없습니다.</div></td></tr>';
+  }
+  self.forEach(r=>{
+    selfHtml += '<tr><td class="num nowrap">'+esc(r.date)+' <span class="tiny muted">'+dowOf(r.date)+'</span></td>'
+      + '<td><span class="badge '+(r.type==="presentation"?"b-plan":"b-est")+'">'+esc(PART_LABEL[r.type]||r.type)+'</span></td>'
+      + '<td class="num">'+(r.count||1)+'</td><td class="small">'+esc(r.note||"—")+'</td>'
+      + '<td><span class="badge b-pend" data-badge="pending">미확정</span></td>'
+      + '<td><div class="row-actions">'
+        + '<button class="icon-btn" data-action="part-edit" data-id="'+esc(r.id)+'" title="수정" aria-label="수정">'+svg("edit")+'</button>'
+        + '<button class="icon-btn icon-btn--danger" data-action="part-del" data-id="'+esc(r.id)+'" title="삭제" aria-label="삭제">'+svg("trash")+'</button>'
+      + '</div></td></tr>';
+  });
+  selfHtml += '</tbody></table></div>';
+  selfHtml += '<div class="table-note">'+svg("info")+'<span>자기 입력 기록은 공식 평가 자료가 아닙니다. 수정·삭제하면 예상 가산점이 즉시 다시 계산됩니다.</span></div>';
+  document.getElementById("partSelfCard").innerHTML = selfHtml;
+
+  /* 공식 인정 표 (읽기 전용) */
+  let offHtml = '<div class="card__head"><div><h3><span class="card__ico ico-bl" aria-hidden="true">'+svg("check")+'</span>교수자 공식 인정 기록</h3>'
+    + '<p>e-Class 성적 화면에서 불러온 기록입니다. <b>읽기 전용</b>이며 이 화면에서 수정할 수 없습니다.</p></div>'
+    + '<span class="badge b-off" data-badge="official">공식 · 읽기 전용</span></div>';
+  offHtml += '<div class="table-wrap"><table class="tbl"><thead><tr>'
+    + '<th>날짜</th><th>유형</th><th class="num">횟수</th><th class="num">인정 점수</th><th>비고</th><th>출처</th>'
+    + '</tr></thead><tbody>';
+  if(!offs.length){
+    offHtml += '<tr><td colspan="6"><div class="day-none">'+svg("info")+'공식 인정 기록이 없습니다. (자기 입력 기록이 공식 점수로 바뀌지는 않습니다)</div></td></tr>';
+  }
+  offs.forEach(o=>{
+    offHtml += '<tr><td class="num nowrap">'+esc(o.date)+'</td><td><span class="badge b-off">'+esc(PART_LABEL[o.type]||o.type)+'</span></td>'
+      + '<td class="num">'+(o.count||1)+'</td><td class="num"><b>+'+f1(o.points)+'</b></td>'
+      + '<td class="small">'+esc(o.note)+'</td><td class="tiny muted">'+esc(o.srcName)+'<br>'+esc(o.srcUploaded)+'</td></tr>';
+  });
+  offHtml += '</tbody></table></div>';
+  offHtml += '<div class="table-note">'+svg("info")+'<span>두 기록의 합계를 이 화면에서 임의로 더하지 않습니다. 공식 점수는 교수자 확정값이며, 예상 가산점과 합산해 “최종 점수”로 표시하지 않습니다.</span></div>';
+  document.getElementById("partOfficialCard").innerHTML = offHtml;
+}
+
+/* ---------- 탭 4: 검증 ---------- */
+function runTests(){
+  const results = [];
+  const push = (id, target, expected, actual, pass) => results.push({id, target, expected, actual, pass});
+  const byId = (id) => COURSES.find(c=>c.id===id);
+  const att = (id) => byId(id).attendance.records;
+  const par = (id) => byId(id).participation.records;
+
+  // TC-01
+  let r = Calc.attendance(byId("bus2101"), att("bus2101"));
+  push("TC-01","FR-01 · F 기준 위험",
+    "결석 3회 + 공결 없음 → 다음 결석 1회에 F 기준(4회) 도달 안내",
+    "환산 결석 "+r.absences+"회, 남은 "+r.remaining+"회, 다음 결석 시 F 도달="+(r.nextReachesF?"예":"아니오"),
+    r.absences===3 && r.remaining===1 && r.nextReachesF===true);
+
+  // TC-02
+  r = Calc.attendance(byId("sta2103"), att("sta2103"));
+  push("TC-02","FR-01 · 지각 감점",
+    "지각 1회당 1점, 지각 2회 → 예상 감점 2점",
+    "지각 감점 "+f1(r.penalty)+"점 (결석 감점 0, 지각 2회)",
+    r.penalty===2 && r.counts.late===2);
+
+  // TC-03
+  r = Calc.attendance(byId("cul2205"), att("cul2205"));
+  push("TC-03","FR-01 · 공결 미확정",
+    "결석 3회 중 1회 공결 심사 중 → ‘확인 필요’ 안내 + 두 경우 제시",
+    (r.needsCheck ? "확인 필요 표시, 시나리오 "+r.scenarios.length+"건 ("+f1(r.penaltyMin)+"~"+f1(r.penaltyMax)+"점)" : "표시 없음"),
+    r.needsCheck===true && r.scenarios.length===2);
+
+  // TC-04
+  let p = Calc.participation(byId("bus2101"), par("bus2101"));
+  push("TC-04","FR-02 · 가산점 계산",
+    "질문 0.5점/최대 2점, 질문 3회 → 1.5점",
+    "질문 "+p.counts.question+"회 → "+f1(p.estimated)+"점",
+    p.estimated===1.5 && p.counts.question===3);
+
+  // TC-05
+  p = Calc.participation(byId("cul2205"), par("cul2205"));
+  push("TC-05","FR-02 · 상한 적용",
+    "질문 0.5점/최대 2점, 질문 5회 → 상한 적용 2점",
+    "질문 "+p.counts.question+"회, 계산 "+f1(p.raw)+"점 → 상한 적용 "+f1(p.estimated)+"점",
+    p.counts.question===5 && p.estimated===2 && p.capApplied===true);
+
+  // TC-06
+  p = Calc.participation(byId("soc1102"), par("soc1102"));
+  push("TC-06","FR-02 · 규정 없음",
+    "규정 없는 과목: 기록은 저장, 점수 계산 불가 안내",
+    "기록 "+p.counts.records+"건 유지, 계산 상태="+(p.status==="no-rule"?"계산 보류":"계산됨")+", estimated="+p.estimated,
+    p.status==="no-rule" && p.estimated===null && p.counts.records>0);
+
+  // TC-07 (반복 계산 동일성)
+  const a1 = JSON.stringify(Calc.attendance(byId("bus2101"), att("bus2101")));
+  const a2 = JSON.stringify(Calc.attendance(byId("bus2101"), att("bus2101")));
+  const a3 = JSON.stringify(Calc.attendance(byId("bus2101"), att("bus2101")));
+  const b1 = JSON.stringify(Calc.participation(byId("bus2101"), par("bus2101")));
+  const b2 = JSON.stringify(Calc.participation(byId("bus2101"), par("bus2101")));
+  push("TC-07","NFR-01 · 반복 계산",
+    "동일 규정·기록으로 3회 반복 계산 시 동일 결과",
+    "출결 3회 동일="+(a1===a2 && a2===a3)+", 참여 2회 동일="+(b1===b2),
+    a1===a2 && a2===a3 && b1===b2);
+
+  // TC-08
+  p = Calc.participation(byId("soc1102"), par("soc1102"));
+  const p8 = Calc.attendance(byId("soc1102"), att("soc1102"));
+  push("TC-08","NFR-01 · 임의 점수 금지",
+    "가산점 기준 없는 과목: 임의 가산점이 생성되지 않음",
+    "참여 estimated="+String(p.estimated)+", 출결 감점="+(p8.status==="no-rule"?"계산 보류":"생성됨"),
+    p.estimated===null && p8.status==="no-rule");
+
+  // TC-09 (DOM)
+  const estBadges = document.querySelectorAll('#panel-attendance [data-badge="estimate"]').length;
+  push("TC-09","NFR-02 · ‘예상’ 표시",
+    "출결 위험·예상 감점 결과에 ‘예상’ 상태 표시",
+    "출결 화면의 ‘예상’ 배지 "+estBadges+"개",
+    estBadges >= 1);
+
+  // TC-10 (DOM)
+  const pendBadges = document.querySelectorAll('#panel-participation [data-badge="pending"]').length;
+  const offBadges  = document.querySelectorAll('#panel-participation [data-badge="official"]').length;
+  push("TC-10","NFR-02 · 미확정 표시",
+    "공식 인정 없는 참여 기록에 ‘미확정’ 표시 + 공식 기록과 구분",
+    "‘미확정’ 배지 "+pendBadges+"개, ‘공식’ 배지 "+offBadges+"개",
+    pendBadges >= 1 && offBadges >= 1);
+
+  window.__TC_RESULTS__ = results;
+  return results;
+}
+
+function renderVerify(results){
+  const pass = results.filter(r=>r.pass).length;
+  const total = results.length;
+  const allPass = pass === total;
+
+  document.getElementById("testPill").innerHTML = allPass
+    ? '<span class="badge b-act">'+svg("check")+' TC-01~10 전부 통과 ('+pass+'/'+total+')</span>'
+    : '<span class="badge b-danger">'+pass+'/'+total+' 통과 — 확인 필요</span>';
+
+  let html = '<div class="card__head"><div><h3><span class="card__ico ico-em" aria-hidden="true">'+svg("check")+'</span>테스트 실행 결과 (TC-01 ~ TC-10)</h3>'
+    + '<p>과제 2의 테스트 계획을 고정 샘플 데이터로 실행했습니다. 화면에서 기록을 바꿔도 이 표의 계산은 샘플 기준으로 유지됩니다.</p></div>'
+    + '<button class="btn btn--sm" data-action="rerun-tests">'+svg("spark")+' 다시 실행</button></div>';
+  html += '<div class="test-summary"><span class="pill '+(allPass?"pill--ok":"pill--bad")+'">통과 '+pass+' / '+total+'</span>'
+    + '<span class="pill">실행 시각 '+nowHM()+'</span>'
+    + '<span class="pill">기준일 '+TODAY+'</span></div>';
+
+  html += '<div class="table-wrap"><table class="tbl"><thead><tr>'
+    + '<th>ID</th><th>대상</th><th>기대 결과</th><th>실제 결과</th><th>판정</th></tr></thead><tbody>';
+  results.forEach(r=>{
+    html += '<tr><td><code class="tc">'+esc(r.id)+'</code></td><td class="small"><b>'+esc(r.target)+'</b></td>'
+      + '<td class="small">'+esc(r.expected)+'</td><td class="small muted">'+esc(r.actual)+'</td>'
+      + '<td>'+(r.pass?'<span class="pass">'+svg("check")+' 통과</span>':'<span class="fail">'+svg("x")+' 실패</span>')+'</td></tr>';
+  });
+  html += '</tbody></table></div>';
+  html += '<div class="table-note">'+svg("info")+'<span>TC-09·TC-10은 화면 요소(배지) 검사입니다. 나머지는 계산 엔진 반환값 검사입니다. 모든 테스트는 난수·현재시각을 사용하지 않으므로 반복 실행해도 같은 판정이 나옵니다.</span></div>';
+  document.getElementById("verifyTestCard").innerHTML = html;
+
+  document.getElementById("verifyReqCard").innerHTML =
+    '<div class="card__head"><div><h3>요구사항 → 화면 대응</h3><p>과제 2의 FR/NFR이 이 시제품 어디에 구현되었는지 정리했습니다.</p></div></div>'
+    + '<div class="table-wrap"><table class="tbl req-table"><thead><tr><th>ID</th><th>구현 위치</th><th>확인 방법</th></tr></thead><tbody>'
+    + '<tr><td>FR-01</td><td>② 출결 위험 계산</td><td>강의계획서 규정 + 기록 비교, 예상 감점·환산 결석·F 위험 표시</td></tr>'
+    + '<tr><td>FR-02</td><td>③ 참여 · 가산점</td><td>날짜·유형·내용 기록, 기준 명시 과목만 계산, 상한 적용</td></tr>'
+    + '<tr><td>NFR-01</td><td>② 계산 근거 카드 · ④ 검증</td><td>계산 단계·적용 규정·입력 기록 표시, 규정 모호 시 계산 보류, TC-07 반복 동일</td></tr>'
+    + '<tr><td>NFR-02</td><td>상단 고정 배지 · 모든 결과 카드</td><td>‘예상’·‘미확정’ 배지, 공식 인정 기록 읽기 전용 분리, 자동 확정 기능 없음</td></tr>'
+    + '<tr><td>UC-01</td><td>① 오늘의 브리핑</td><td>실제 수업/계획서 예정 라벨, 출처 표시, 자료 없음 명시</td></tr>'
+    + '<tr><td>UC-02</td><td>② 출결 위험 계산</td><td>규정 원문·기준 시점·예외(공결) 안내</td></tr>'
+    + '<tr><td>UC-03</td><td>③ 참여 · 가산점</td><td>자기 입력/공식 인정 분리, 수정·삭제 시 재계산</td></tr>'
+    + '<tr><td>UC-04</td><td>① e-Class 캘린더</td><td>날짜 선택 시 수업·자료(업로드일)·과제(마감일·제출상태)·공지 동시 표시</td></tr>'
+    + '</tbody></table></div>';
+
+  document.getElementById("verifyUcCard").innerHTML =
+    '<div class="card__head"><div><h3>범위 · 제외 항목</h3><p>과제 1에서 제외한 기능이 실제로 구현되지 않았는지 확인합니다.</p></div></div>'
+    + '<ul class="rule-list">'
+    + '<li><b>✕</b><span><b>공식 성적 확정·수정 기능 없음</b> — 모든 결과는 ‘예상’으로만 표시</span></li>'
+    + '<li><b>✕</b><span><b>교수자 승인·인정 입력 기능 없음</b> — 공식 인정 기록은 읽기 전용</span></li>'
+    + '<li><b>✕</b><span><b>최종 학점 예측 없음</b> — 출결·참여 규정 위험만 계산</span></li>'
+    + '<li><b>✕</b><span><b>타 학생 비교·순위 없음</b> — 내 기록만 사용</span></li>'
+    + '<li><b>✕</b><span><b>실제 e-Class 연동 없음</b> — 샘플 데이터만 사용</span></li>'
+    + '</ul>'
+    + '<div class="note-line">'+svg("info")+'<span>저장: localStorage 1곳 · 외부 전송 없음(모든 요청은 이 파일 안에서 끝납니다)</span></div>';
+
+  document.getElementById("verifyScenarioCard").innerHTML =
+    '<div class="card__head"><div><h3>과제 1 · 검증 시나리오 5종 대응</h3><p>8.3의 시나리오를 이 화면에서 그대로 재현할 수 있습니다.</p></div></div>'
+    + '<div class="table-wrap"><table class="tbl"><thead><tr><th>시나리오</th><th>샘플 조건</th><th>화면에서 확인할 것</th></tr></thead><tbody>'
+    + '<tr><td><b>1. 기본 위험 안내</b></td><td>국제경영원론 · 결석 3회</td><td>“한 번 더 결석하면 F 기준 도달” 경고 + 예상 표시 + 기준 시점</td></tr>'
+    + '<tr><td><b>2. 감점 정확성</b></td><td>국제경영원론 · 결석 3 · 지각 1</td><td>예상 감점 6.0점(3×2) + 지각 1회는 환산 미달로 올림하지 않음</td></tr>'
+    + '<tr><td><b>3. 규정 불명확</b></td><td>사회과학글쓰기</td><td>계산 보류 + 규정 원문 + 확인 안내(임의 수치 없음)</td></tr>'
+    + '<tr><td><b>4. 공결 미확정</b></td><td>유럽문화의이해 · 결석 3 중 심사 중 1</td><td>‘확인 필요’ + 인정/불인정 두 경우 병기</td></tr>'
+    + '<tr><td><b>5. 공식 vs 예상</b></td><td>유럽문화의이해 · 자기 입력 5건</td><td>예상 2.0점(미확정) vs 공식 인정 1.0점(읽기 전용) 분리 표시</td></tr>'
+    + '</tbody></table></div>';
+}
+
+/* ============================================================================
+   6. 폼 동기화 · 이벤트
+   ============================================================================ */
+let attEdit = null;   // {id}
+let partEdit = null;
+
+function syncForms(){
+  const c = selectedCourse();
+  const ad = document.getElementById("attDate");
+  if(ad && !ad.value) ad.value = TODAY;
+  if(attEdit){
+    const rec = attRecords(c.id).find(r=>r.id===attEdit.id);
+    if(rec){
+      document.getElementById("attDate").value = rec.date;
+      document.getElementById("attType").value = rec.type;
+      document.getElementById("attStatus").value = rec.status;
+      document.getElementById("attNote").value = rec.note || "";
+      document.getElementById("attSubmit").innerHTML = svg("check") + " 수정 저장";
+      document.getElementById("attCancel").hidden = false;
+      document.getElementById("attEditHint").textContent = rec.date + " 기록 수정 중";
+    }
+  }else{
+    const btn = document.getElementById("attSubmit");
+    if(btn){ btn.innerHTML = svg("plus") + " 기록 추가"; }
+    const cc = document.getElementById("attCancel");
+    if(cc) cc.hidden = true;
+    const hint = document.getElementById("attEditHint");
+    if(hint) hint.textContent = "";
+  }
+  const pd = document.getElementById("partDate");
+  if(pd && !pd.value) pd.value = TODAY;
+  if(partEdit){
+    const rec = partRecords(c.id).find(r=>r.id===partEdit.id);
+    if(rec){
+      document.getElementById("partDate").value = rec.date;
+      document.getElementById("partType").value = rec.type;
+      document.getElementById("partCount").value = rec.count || 1;
+      document.getElementById("partNote").value = rec.note || "";
+      document.getElementById("partSubmit").innerHTML = svg("check") + " 수정 저장";
+      document.getElementById("partCancel").hidden = false;
+      document.getElementById("partEditHint").textContent = rec.date + " 기록 수정 중";
+    }
+  }else{
+    const btn = document.getElementById("partSubmit");
+    if(btn) btn.innerHTML = svg("plus") + " 기록 저장";
+    const cc = document.getElementById("partCancel");
+    if(cc) cc.hidden = true;
+    const hint = document.getElementById("partEditHint");
+    if(hint) hint.textContent = "";
+  }
+  const chatBox = document.getElementById("chatBox");
+  if(chatBox) chatBox.scrollTop = chatBox.scrollHeight;
+}
+
+function switchTab(tab){
+  state.tab = tab; save(); renderAll(); window.scrollTo({ top:0, behavior:"smooth" });
+}
+function switchCourse(id){
+  state.courseId = id; attEdit = null; partEdit = null; save(); renderAll();
+}
+
+document.addEventListener("click", function(ev){
+  const el = ev.target.closest("[data-action]");
+  if(!el) return;
+  const a = el.dataset.action;
+
+  if(a === "switch-tab"){ switchTab(el.dataset.tab); return; }
+  if(a === "switch-course"){ switchCourse(el.dataset.course); return; }
+
+  if(a === "cal-view"){ state.cal.view = el.dataset.view; save(); renderCalendar(); return; }
+  if(a === "cal-prev" || a === "cal-next"){
+    const [y,m] = state.cal.ym.split("-").map(Number);
+    const d = new Date(y, m-1 + (a==="cal-next"?1:-1), 1);
+    state.cal.ym = d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
+    save(); renderCalendar(); return;
+  }
+  if(a === "cal-select"){
+    state.cal.selected = el.dataset.date;
+    // 다른 달로 이동한 날짜를 선택하면 그 달로 따라감
+    const [y,m] = state.cal.ym.split("-").map(Number);
+    const sel = parseYMD(el.dataset.date);
+    if(sel.getMonth() !== m-1 || sel.getFullYear() !== y){
+      state.cal.ym = sel.getFullYear()+"-"+String(sel.getMonth()+1).padStart(2,"0");
+    }
+    save(); renderCalendar(); return;
+  }
+  if(a === "goto-att"){
+    const d = el.dataset.date;
+    switchTab("attendance");
+    const inp = document.getElementById("attDate");
+    if(inp){ inp.value = d; inp.focus(); }
+    toast(d + " 날짜로 출결을 기록합니다.");
+    return;
+  }
+  if(a === "goto-part"){
+    const d = el.dataset.date;
+    switchTab("participation");
+    const inp = document.getElementById("partDate");
+    if(inp){ inp.value = d; inp.focus(); }
+    toast(d + " 날짜로 참여 활동을 기록합니다.");
+    return;
+  }
+
+  if(a === "att-edit"){
+    attEdit = { id: el.dataset.id };
+    syncForms();
+    const t = document.getElementById("attType");
+    if(t) t.focus();
+    toast("기록을 불러왔습니다. 값을 고친 뒤 ‘수정 저장’을 눌러 주세요.");
+    return;
+  }
+  if(a === "att-del"){
+    const id = el.dataset.id;
+    const c = selectedCourse();
+    state.attendance[c.id] = attRecords(c.id).filter(r=>r.id !== id);
+    touchAsOf(); save(); renderAll();
+    toast("기록을 삭제했습니다. 예상 감점을 다시 계산했습니다.");
+    return;
+  }
+  if(a === "att-cancel"){ attEdit = null; syncForms(); return; }
+
+  if(a === "part-edit"){
+    partEdit = { id: el.dataset.id };
+    syncForms();
+    const t = document.getElementById("partType");
+    if(t) t.focus();
+    toast("기록을 불러왔습니다. 고친 뒤 ‘수정 저장’을 눌러 주세요.");
+    return;
+  }
+  if(a === "part-del"){
+    const id = el.dataset.id;
+    const c = selectedCourse();
+    state.participation[c.id] = partRecords(c.id).filter(r=>r.id !== id);
+    save(); renderAll();
+    toast("참여 기록을 삭제했습니다. 예상 가산점을 다시 계산했습니다.");
+    return;
+  }
+  if(a === "part-cancel"){ partEdit = null; syncForms(); return; }
+
+  if(a === "quick"){
+    addParticipation({ type: el.dataset.kind, date: TODAY, count: 1, note: "" }, true);
+    return;
+  }
+  if(a === "focus-part-form"){
+    const el2 = document.getElementById("partNote");
+    if(el2) el2.focus();
+    return;
+  }
+  if(a === "rerun-tests"){
+    renderAll();
+    toast("테스트를 다시 실행했습니다.");
+    return;
+  }
+});
+
+/* ---- 출결 폼 ---- */
+document.addEventListener("submit", function(ev){
+  if(ev.target.id === "attForm"){
+    ev.preventDefault();
+    const c = selectedCourse();
+    const date = document.getElementById("attDate").value;
+    const type = document.getElementById("attType").value;
+    const status = document.getElementById("attStatus").value;
+    const note = document.getElementById("attNote").value.trim();
+    const err = document.getElementById("attErr");
+    const showErr = (m)=>{ err.hidden = false; err.innerHTML = svg("x") + " " + esc(m); };
+    if(!date){ showErr("날짜를 입력해 주세요. (필수)"); return; }
+    if(status === "pending" && type !== "absent"){ showErr("‘확인 필요’ 상태는 결석(공결 심사 중)에만 지정할 수 있습니다."); return; }
+    const dup = attRecords(c.id).find(r=>r.date === date && (!attEdit || r.id !== attEdit.id));
+    if(dup){ showErr(date + "에 이미 출결 기록이 있습니다. 기존 기록을 수정해 주세요."); return; }
+    err.hidden = true;
+
+    if(attEdit){
+      const rec = attRecords(c.id).find(r=>r.id === attEdit.id);
+      if(rec){ rec.date = date; rec.type = type; rec.status = status; rec.note = note; }
+      attEdit = null;
+      toast("기록을 수정했습니다. 예상 감점을 다시 계산했습니다.");
+    }else{
+      attRecords(c.id).push({ id:"a-"+Date.now()+"-"+Math.random().toString(36).slice(2,6), date, type, status, note });
+      toast("출결 기록을 추가했습니다. 예상 감점을 다시 계산했습니다.");
+    }
+    touchAsOf(); save(); renderAll();
+    return;
+  }
+  if(ev.target.id === "partForm"){
+    ev.preventDefault();
+    const date = document.getElementById("partDate").value;
+    const type = document.getElementById("partType").value;
+    const count = Math.max(1, Math.min(10, parseInt(document.getElementById("partCount").value || "1", 10)));
+    const note = document.getElementById("partNote").value.trim();
+    const err = document.getElementById("partErr");
+    if(!date){ err.hidden = false; err.innerHTML = svg("x") + " 날짜를 입력해 주세요. (필수)"; return; }
+    if(!type){ err.hidden = false; err.innerHTML = svg("x") + " 활동 유형을 선택해 주세요. (필수)"; return; }
+    err.hidden = true;
+
+    const c = selectedCourse();
+    if(partEdit){
+      const rec = partRecords(c.id).find(r=>r.id === partEdit.id);
+      if(rec){ rec.date = date; rec.type = type; rec.count = count; rec.note = note; }
+      partEdit = null;
+      toast("참여 기록을 수정했습니다. 예상 가산점을 다시 계산했습니다.");
+    }else{
+      partRecords(c.id).push({ id:"p-"+Date.now()+"-"+Math.random().toString(36).slice(2,6), date, type, count, note });
+      toast("참여 기록을 저장했습니다. 예상 가산점을 다시 계산했습니다.");
+    }
+    save(); renderAll();
+    return;
+  }
+  if(ev.target.id === "chatForm"){
+    ev.preventDefault();
+    const input = document.getElementById("chatInput");
+    const text = input.value.trim();
+    if(!text) return;
+    handleChat(text);
+    input.value = "";
+    return;
+  }
+});
+
+document.getElementById("courseSelect").addEventListener("change", function(){ switchCourse(this.value); });
+
+/* ---- 빠른 입력 처리 ---- */
+function addParticipation(rec, quiet){
+  const c = selectedCourse();
+  partRecords(c.id).push({
+    id:"p-"+Date.now()+"-"+Math.random().toString(36).slice(2,6),
+    date: rec.date, type: rec.type, count: rec.count || 1, note: rec.note || ""
+  });
+  save(); renderAll();
+  if(!quiet) toast("참여 기록을 저장했습니다.");
+}
+function parseQuick(text){
+  const t = text.replace(/\s+/g, " ");
+  let type = null;
+  if(/발표/.test(t)) type = "presentation";
+  else if(/질문/.test(t)) type = "question";
+  if(!type) return { error:"활동 유형을 찾지 못했습니다. ‘질문’ 또는 ‘발표’를 넣어 주세요. 예: 오늘 질문 한 번 했어" };
+
+  let count = 1;
+  const digit = t.match(/(\d+)\s*(회|번)/);
+  if(digit) count = parseInt(digit[1], 10);
+  else if(/두\s*(회|번)/.test(t)) count = 2;
+  else if(/세\s*(회|번)/.test(t)) count = 3;
+  else if(/네\s*(회|번)/.test(t)) count = 4;
+  else if(/한\s*(회|번)/.test(t)) count = 1;
+  count = Math.max(1, Math.min(10, count));
+
+  let date = TODAY;
+  if(/어제/.test(t)){ const d = new Date(parseYMD(TODAY).getTime() - 86400000); date = ymd(d); }
+  else if(/오늘/.test(t)) date = TODAY;
+  else {
+    const m = t.match(/(\d{1,2})\s*월\s*(\d{1,2})\s*일/);
+    if(m) date = "2026-"+String(parseInt(m[1],10)).padStart(2,"0")+"-"+String(parseInt(m[2],10)).padStart(2,"0");
+  }
+  return { type, count, date };
+}
+function handleChat(text){
+  const c = selectedCourse();
+  const chat = state.chat[c.id] || (state.chat[c.id] = []);
+  chat.push({ role:"me", text });
+  const parsed = parseQuick(text);
+
+  if(parsed.error){
+    chat.push({ role:"err", text: parsed.error });
+    save(); renderAll();
+    return;
+  }
+  const dup = partRecords(c.id).find(r=>r.date === parsed.date && r.type === parsed.type);
+  let id;
+  if(dup){ dup.count = (dup.count||1) + parsed.count; id = dup.id; }
+  else{
+    id = "p-"+Date.now()+"-"+Math.random().toString(36).slice(2,6);
+    partRecords(c.id).push({ id, date: parsed.date, type: parsed.type, count: parsed.count, note: text });
+  }
+  const res = Calc.participation(c, partRecords(c.id));
+  const label = PART_LABEL[parsed.type];
+  let reply = c.name + " · " + labelDate(parsed.date) + " · " + label + " " + parsed.count + "회를 자기 입력 기록으로 저장했어요.";
+  if(res.status === "ok"){
+    reply += "\n현재 예상 가산점은 +" + f1(res.estimated) + "점" + (res.capApplied ? " (상한 " + f1(res.cap) + "점 적용)" : "") + "이에요. 미확정 상태이고, 교수자 공식 인정 기록과는 별개예요.";
+  }else if(res.status === "no-rule"){
+    reply += "\n이 과목은 가산점 기준이 없어서 점수는 계산하지 않아요. 기록만 저장했습니다.";
+  }
+  chat.push({ role:"ai", text: reply });
+  save(); renderAll();
+}
+
+/* ---- 초기화 ---- */
+document.getElementById("resetBtn").addEventListener("click", function(){
+  const ok = window.confirm("저장된 기록을 모두 지우고 샘플 데이터로 되돌릴까요?");
+  if(!ok) return;
+  state = sampleState();
+  attEdit = null; partEdit = null;
+  try{ localStorage.removeItem(STORE_KEY); }catch(e){}
+  save(); renderAll();
+  toast("샘플 데이터로 되돌렸습니다.");
+});
+
+/* ---- 시작 ---- */
+state.tab = state.tab || "briefing";
+renderAll();
+setSaveFlag("자동 저장");
+</script>
+</body>
+</html>
